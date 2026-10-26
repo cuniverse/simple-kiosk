@@ -93,7 +93,7 @@ void main() {
         WebAdminSshTunnelController.candidateIds('church-lobby', fixed: true)
             .take(4)
             .toList(),
-        ['church-lobby', 'church-lobby-1', 'church-lobby-2', 'church-lobby-3']);
+        ['church-lobby']);
     expect(
         WebAdminSshTunnelController.candidateIds(null, fixed: true), isEmpty);
     expect(
@@ -101,7 +101,7 @@ void main() {
         throwsFormatException);
   });
 
-  test('suffixed IDs are valid and continue without nested suffixes', () {
+  test('previously suffixed fixed IDs remain unchanged', () {
     final settings = AdminApiSettings.fromJson({
       'webAdminSshForwardingId': ' YSIGNAGE42-2 ',
       'webAdminSshForwardingIdFixed': true,
@@ -112,7 +112,7 @@ void main() {
                 settings.webAdminSshForwardingId,
                 fixed: true)
             .take(4),
-        ['ysignage42-2', 'ysignage42-3', 'ysignage42-4', 'ysignage42-5']);
+        ['ysignage42-2']);
     for (final invalid in [
       '',
       '-church',
@@ -127,7 +127,7 @@ void main() {
   });
 
   test(
-      'custom fixed IDs preserve hyphens and continue collision suffixes within 63 characters',
+      'custom fixed IDs preserve hyphens, numbers and all 63 characters',
       () {
     for (final id in [
       'yeouido',
@@ -148,11 +148,11 @@ void main() {
         WebAdminSshTunnelController.candidateIds(custom.webAdminSshForwardingId,
                 fixed: true)
             .take(3),
-        ['church-lobby', 'church-lobby-1', 'church-lobby-2']);
+        ['church-lobby']);
     expect(
         WebAdminSshTunnelController.candidateIds('church-lobby-9', fixed: true)
             .take(3),
-        ['church-lobby-9', 'church-lobby-10', 'church-lobby-11']);
+        ['church-lobby-9']);
     final longId = List.filled(63, 'a').join();
     expect(AdminApiSettings.isValidWebAdminSshForwardingId(longId), isTrue);
     expect(
@@ -161,15 +161,11 @@ void main() {
         WebAdminSshTunnelController.candidateIds(longId, fixed: true)
             .take(12)
             .toList();
-    expect(candidates.toSet().length, 12);
-    expect(candidates.every(AdminApiSettings.isValidWebAdminSshForwardingId),
-        isTrue);
-    expect(candidates[1], '${longId.substring(0, 61)}-1');
-    expect(candidates[10], '${longId.substring(0, 60)}-10');
+    expect(candidates, [longId]);
   });
 
   test(
-      'assigned suffix persists as fixed and stale connections cannot overwrite a new ID',
+      'fixed ID persists and stale connections cannot overwrite a new ID',
       () async {
     final root = await Directory.systemTemp.createTemp('assigned-id-test-');
     final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
@@ -199,16 +195,15 @@ void main() {
     try {
       await controller.initialize();
       final oldAssignment = tunnel.assign!;
-      await oldAssignment('ysignage7-1');
-      expect((await store.load()).webAdminSshForwardingId, 'ysignage7-1');
+      await oldAssignment('ysignage7');
+      expect((await store.load()).webAdminSshForwardingId, 'ysignage7');
       expect((await store.load()).webAdminSshForwardingIdFixed, isTrue);
-      await oldAssignment('ysignage7-2');
       await controller.updateSettings(controller.settings);
-      expect(tunnel.preferred, 'ysignage7-2');
+      expect(tunnel.preferred, 'ysignage7');
       expect(tunnel.fixed, isTrue);
       await controller.updateSettings(
           controller.settings.copyWith(webAdminSshForwardingId: 'ysignage99'));
-      await oldAssignment('ysignage7-3');
+      await oldAssignment('ysignage7');
       expect((await store.load()).webAdminSshForwardingId, 'ysignage99');
     } finally {
       await controller.close();

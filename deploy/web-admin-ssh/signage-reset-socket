@@ -1,0 +1,32 @@
+#!/bin/sh
+# sshd ForceCommand: only an exact socket-reset request is accepted.
+set -eu
+LC_ALL=C
+export LC_ALL
+
+case "${SSH_ORIGINAL_COMMAND-}" in
+  'signage-reset-socket '*) id=${SSH_ORIGINAL_COMMAND#signage-reset-socket } ;;
+  *) printf '%s\n' 'Only signage-reset-socket ID is allowed.' >&2; exit 1 ;;
+esac
+
+case "$id" in
+  ''|*[!a-z0-9-]*|-*|*-)
+    printf '%s\n' 'Invalid signage ID.' >&2
+    exit 1
+    ;;
+esac
+if [ "${#id}" -gt 63 ]; then
+  printf '%s\n' 'Signage ID exceeds 63 characters.' >&2
+  exit 1
+fi
+
+path="/run/signage/$id.sock"
+if [ -L "$path" ]; then
+  printf '%s\n' 'Refusing to remove a symbolic link.' >&2
+  exit 1
+elif [ -S "$path" ]; then
+  rm -f -- "$path"
+elif [ -e "$path" ]; then
+  printf '%s\n' 'Refusing to remove a non-socket file.' >&2
+  exit 1
+fi

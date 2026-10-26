@@ -14,3 +14,12 @@ assets/ssh/web-admin-tunnel-key.pub
 현재 개발 트리에는 원격 WEB 관리자 reverse forwarding 전용으로 생성한 RSA-3072
 키가 포함되어 있습니다. 개인키는 프로그램의 SSH 클라이언트가 사용하고 공개키는 GW의
 `tunnel` 계정 `authorized_keys`에 등록합니다.
+
+수동 고정 ID가 중복되면 같은 SSH 세션에서 `signage-reset-socket <ID>`를 실행하여 해당
+`/run/signage/<ID>.sock`을 제거한 뒤 다시 포워딩하여 기존 연결을 덮어씁니다. GW에는
+전용 ForceCommand를 설치해야 합니다. 적용 방법은
+[`deploy/web-admin-ssh/README.md`](../../deploy/web-admin-ssh/README.md)를 참고하세요.
+명령 실행이 금지되거나 권한이 부족하면 앱에 실패
+원인을 표시하고 같은 ID로 재시도합니다. 자동 배정에서는 소켓 제거 명령을 실행하지
+않습니다. 자동 배정의 중복 탐색을 보존하려면 서버 전체의 `StreamLocalBindUnlink`를
+켜지 마세요.

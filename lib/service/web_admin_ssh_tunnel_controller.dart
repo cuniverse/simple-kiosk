@@ -62,7 +62,8 @@ class WebAdminSshTunnelController extends ChangeNotifier {
         WebAdminSshTunnelStatus.keyMissing => 'SSH 접속 키가 포함되지 않음',
         WebAdminSshTunnelStatus.connecting => '접속 및 주소 배정 중',
         WebAdminSshTunnelStatus.connected => '연결됨',
-        WebAdminSshTunnelStatus.reconnecting => '연결 재시도 중',
+        WebAdminSshTunnelStatus.reconnecting =>
+          lastError == null ? '연결 재시도 중' : '연결 재시도 중 · $lastError',
         WebAdminSshTunnelStatus.error => lastError ?? '연결 실패',
       };
 
@@ -88,28 +89,53 @@ class WebAdminSshTunnelController extends ChangeNotifier {
     if (valid) {
       yield normalized;
     }
-    if (fixed) {
-      if (!valid) return;
-      final suffix = RegExp(r'^(.*)-([0-9]+)$').firstMatch(normalized);
-      final base = suffix?.group(1) ?? normalized;
-      final previousSuffix =
-          suffix == null ? BigInt.zero : BigInt.parse(suffix.group(2)!);
-      for (var offset = 1; offset <= _maximumId; offset++) {
-        final ending = '-${previousSuffix + BigInt.from(offset)}';
-        final available = 63 - ending.length;
-        if (available < 1) return;
-        final fittedBase =
-            base.length > available ? base.substring(0, available) : base;
-        final candidate = '$fittedBase$ending';
-        if (!AdminApiSettings.isValidWebAdminSshForwardingId(candidate)) return;
-        yield candidate;
-      }
-      return;
-    }
+    if (fixed) return;
     for (var number = 1; number <= _maximumId; number++) {
       final candidate = '$idPrefix$number';
       if (candidate != normalized) yield candidate;
     }
+  }
+
+  /// 수동 ID 충돌만 해당 소켓을 제거한 뒤 같은 ID로 다시 배정한다.
+  /// 재연결에도 동일하게 적용하며, 자동 배정은 기존 소켓을 건드리지 않는다.
+  @visibleForTesting
+  static Future<SSHRemoteUnixForward?> forwardForId(
+    SSHClient client,
+    String id, {
+    required bool fixed,
+    required bool Function() isCurrent,
+    Duration timeout = _connectTimeout,
+  }) async {
+    if (id != id.trim().toLowerCase() ||
+        !AdminApiSettings.isValidWebAdminSshForwardingId(id)) {
+      throw const FormatException('유효하지 않은 원격 접속 ID입니다.');
+    }
+    if (!isCurrent()) return null;
+    final path = '$socketDirectory/$id.sock';
+    final forward = await client.forwardRemoteUnix(path).timeout(timeout);
+    if (!isCurrent()) return null;
+    if (forward != null || !fixed) return forward;
+
+    // GW의 제한된 ForceCommand가 ID를 다시 검증하고 해당 소켓만 제거한다.
+    // 임의 셸 명령은 허용하지 않으며 자동 배정에서는 호출하지 않는다.
+    final SSHRunResult result;
+    try {
+      result = await client
+          .runWithResult('signage-reset-socket $id')
+          .timeout(timeout);
+    } on TimeoutException {
+      throw TimeoutException('고정 ID $id 기존 소켓 제거 시간 초과', timeout);
+    } catch (error) {
+      throw StateError('고정 ID $id 기존 소켓 제거 명령 실행 실패: $error');
+    }
+    if (!isCurrent()) return null;
+    if (result.exitCode != 0 || result.exitSignal != null) {
+      final error = utf8.decode(result.stderr, allowMalformed: true).trim();
+      final detail = error.length > 512 ? error.substring(0, 512) : error;
+      throw StateError('고정 ID $id 기존 소켓 제거 실패 '
+          '(종료 코드 ${result.exitCode})${detail.isEmpty ? '' : ': $detail'}');
+    }
+    return client.forwardRemoteUnix(path).timeout(timeout);
   }
 
   Future<void> start({
@@ -151,6 +177,9 @@ class WebAdminSshTunnelController extends ChangeNotifier {
 
   Future<void> _connect(int generation, {required bool reconnecting}) async {
     if (generation != _generation) return;
+    final preferredId = _preferredId;
+    final fixedId = _fixedId;
+    final onIdAssigned = _onIdAssigned;
     status = reconnecting
         ? WebAdminSshTunnelStatus.reconnecting
         : WebAdminSshTunnelStatus.connecting;
@@ -199,10 +228,17 @@ class WebAdminSshTunnelController extends ChangeNotifier {
 
       SSHRemoteUnixForward? forward;
       String? selectedId;
-      for (final id in candidateIds(_preferredId, fixed: _fixedId)) {
-        final candidate = await client.forwardRemoteUnix(
-          '$socketDirectory/$id.sock',
+      for (final id in candidateIds(preferredId, fixed: fixedId)) {
+        final candidate = await forwardForId(
+          client,
+          id,
+          fixed: fixedId,
+          isCurrent: () => generation == _generation,
         );
+        if (generation != _generation) {
+          await client.close();
+          return;
+        }
         if (candidate != null) {
           forward = candidate;
           selectedId = id;
@@ -210,9 +246,9 @@ class WebAdminSshTunnelController extends ChangeNotifier {
         }
       }
       if (forward == null || selectedId == null) {
-        if (_fixedId) {
+        if (fixedId) {
           throw StateError(
-              '고정 ID $_preferredId 및 번호를 붙인 ID를 배정받지 못했습니다. 연결을 다시 시도합니다.');
+              '고정 ID $preferredId 연결을 교체하지 못했습니다. 같은 ID로 다시 시도합니다.');
         }
         throw StateError('사용 가능한 원격 WEB 관리자 ID가 없습니다.');
       }
@@ -233,7 +269,9 @@ class WebAdminSshTunnelController extends ChangeNotifier {
             AppLogger.error(LogCategory.api, error, stackTrace),
       );
       notifyListeners();
-      await _onIdAssigned?.call(selectedId);
+      if (generation != _generation) return;
+      await onIdAssigned?.call(selectedId);
+      if (generation != _generation) return;
       _scheduleHealthCheck(generation, _initialHealthCheckDelay);
 
       client.done.then(

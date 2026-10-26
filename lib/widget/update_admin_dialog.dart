@@ -848,7 +848,7 @@ class _UpdateAdminPanelState extends State<_UpdateAdminPanel> {
                         contentPadding: EdgeInsets.zero,
                         title: const Text('원격 접속 ID 고정'),
                         subtitle: const Text(
-                            '중복이면 -1, -2를 붙이고, 배정된 ID는 재시작·업데이트 후에도 유지합니다.'),
+                            '중복이면 기존 연결을 덮어쓰며, 지정한 ID는 재시작·업데이트 후에도 유지합니다.'),
                         value: _sshIdFixed,
                         onChanged: widget.adminApiController!.busy
                             ? null

@@ -1,0 +1,3 @@
+*.sh text eol=lf
+*.conf text eol=lf
+signage-reset-socket text eol=lf
