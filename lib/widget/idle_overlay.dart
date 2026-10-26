@@ -10,8 +10,11 @@ import 'package:video_player/video_player.dart';
 import '../model/idle_config.dart';
 import '../service/gallery_feed_loader.dart';
 import '../service/media_scanner.dart';
+import '../service/idle_video_disposal.dart';
 import '../service/video_controller_factory.dart';
 import 'platform_file_image.dart';
+import 'cached_idle_image.dart';
+import 'idle_media_switcher.dart';
 
 /// 대기화면(attract screen) 위젯.
 ///
@@ -200,11 +203,10 @@ class _IdleImage extends StatelessWidget {
 
 Widget _idleImageForPath(String path, {required BoxFit fit, Key? key}) {
   if (path.startsWith('http://') || path.startsWith('https://')) {
-    return Image.network(
-      path,
+    return CachedIdleImage(
+      url: path,
       key: key,
       fit: fit,
-      errorBuilder: (_, __, ___) => const _IdleMediaFallback(),
     );
   }
   if (path.startsWith('assets/') || path.startsWith('asset/')) {
@@ -262,6 +264,7 @@ class _IdleSlideshow extends StatefulWidget {
 }
 
 class _IdleSlideshowState extends State<_IdleSlideshow> {
+  final _videoDisposal = IdleVideoDisposal();
   int _index = 0;
   Timer? _timer;
   Timer? _youtubeLoadTimer;
@@ -281,10 +284,7 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
     _timer?.cancel();
     _timer = Timer(Duration(seconds: widget.config.intervalSec), () {
       if (!mounted) return;
-      setState(() {
-        _index = (_index + 1) % widget.config.images.length;
-      });
-      _scheduleNext();
+      _move(1);
     });
   }
 
@@ -320,12 +320,14 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
   }
 
   Future<void> _startVideo(String path) async {
+    final generation = _videoDisposal.generation;
+    await _videoDisposal.ready;
+    if (!mounted || generation != _videoDisposal.generation) return;
     final controller = _videoControllerForPath(path);
     _videoController = controller;
     try {
-      await controller.initialize();
+      await controller.initialize().timeout(const Duration(seconds: 20));
       if (!mounted || _videoController != controller) {
-        await controller.dispose();
         return;
       }
       controller.addListener(_onVideoTick);
@@ -333,7 +335,7 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
       await controller.setVolume(0);
       await controller.setLooping(widget.config.images.length == 1);
       await controller.play();
-      if (mounted) setState(() {});
+      if (mounted && identical(_videoController, controller)) setState(() {});
     } catch (_) {
       if (!mounted || _videoController != controller) return;
       _disposeVideo();
@@ -378,12 +380,13 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
   }
 
   void _disposeVideo() {
+    _videoDisposal.invalidate();
     final controller = _videoController;
     if (controller == null) return;
     if (_videoListenerAttached) controller.removeListener(_onVideoTick);
     _videoListenerAttached = false;
     _videoController = null;
-    controller.dispose();
+    _videoDisposal.enqueue(controller.dispose);
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
@@ -424,10 +427,9 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
     final youtubeVideoId = parseYoutubeVideoId(path);
     if (youtubeVideoId != null) {
       final content = _youtubeLoadFailed
-          ? Image.network(
-              'https://i.ytimg.com/vi/$youtubeVideoId/hqdefault.jpg',
+          ? CachedIdleImage(
+              url: 'https://i.ytimg.com/vi/$youtubeVideoId/hqdefault.jpg',
               fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const _IdleMediaFallback(),
             )
           : _YouTubeIdlePlayer(
               key: ValueKey(path),
@@ -495,7 +497,7 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
 
     final content = widget.config.transition == SlideshowTransition.none
         ? SizedBox.expand(child: image)
-        : AnimatedSwitcher(
+        : IdleMediaSwitcher(
             duration: const Duration(milliseconds: 600),
             child: SizedBox.expand(
               key: ValueKey(path),
@@ -578,6 +580,7 @@ class _IdleMixedPlayer extends StatefulWidget {
 }
 
 class _IdleMixedPlayerState extends State<_IdleMixedPlayer> {
+  final _videoDisposal = IdleVideoDisposal();
   late final GalleryFeedLoader _galleryLoader;
   List<_MixedMediaItem>? _items;
   String? _error;
@@ -849,12 +852,14 @@ class _IdleMixedPlayerState extends State<_IdleMixedPlayer> {
   }
 
   Future<void> _startVideo(_MixedMediaItem item) async {
+    final generation = _videoDisposal.generation;
+    await _videoDisposal.ready;
+    if (!mounted || generation != _videoDisposal.generation) return;
     final controller = _videoControllerForPath(item.path);
     _videoController = controller;
     try {
-      await controller.initialize();
+      await controller.initialize().timeout(const Duration(seconds: 20));
       if (!mounted || _videoController != controller) {
-        await controller.dispose();
         return;
       }
       controller.addListener(_onVideoTick);
@@ -862,7 +867,7 @@ class _IdleMixedPlayerState extends State<_IdleMixedPlayer> {
       await controller.setVolume(0);
       await controller.setLooping(false);
       await controller.play();
-      if (mounted) setState(() {});
+      if (mounted && identical(_videoController, controller)) setState(() {});
     } catch (_) {
       if (!mounted || _videoController != controller) return;
       _disposeVideo();
@@ -888,12 +893,13 @@ class _IdleMixedPlayerState extends State<_IdleMixedPlayer> {
   }
 
   void _disposeVideo() {
+    _videoDisposal.invalidate();
     final controller = _videoController;
     if (controller == null) return;
     if (_videoListenerAttached) controller.removeListener(_onVideoTick);
     _videoListenerAttached = false;
     _videoController = null;
-    controller.dispose();
+    _videoDisposal.enqueue(controller.dispose);
   }
 
   void _remember() {
@@ -1000,14 +1006,9 @@ class _IdleMixedPlayerState extends State<_IdleMixedPlayer> {
             path: current.path,
             fit: BoxFit.contain,
           ),
-        _ => Image.network(
-            current.fallbackImagePath ?? current.path,
-            headers: current.galleryImage
-                ? const {'User-Agent': 'SimpleKiosk/1.0 gallery-screen'}
-                : null,
+        _ => CachedIdleImage(
+            url: current.fallbackImagePath ?? current.path,
             fit: BoxFit.contain,
-            gaplessPlayback: true,
-            errorBuilder: (_, __, ___) => const _IdleMediaFallback(),
           ),
       };
       content = Stack(
@@ -1045,7 +1046,7 @@ class _IdleMixedPlayerState extends State<_IdleMixedPlayer> {
         ],
       );
       if (current.transition == SlideshowTransition.fade) {
-        content = AnimatedSwitcher(
+        content = IdleMediaSwitcher(
           duration: const Duration(milliseconds: 650),
           child: content,
         );
@@ -1289,12 +1290,10 @@ class _IdleGalleryState extends State<_IdleGallery> {
     if (items == null || items.length < 2) return;
     final next = items[(_index + 1) % items.length];
     precacheImage(
-      NetworkImage(
-        next.imageUrl,
-        headers: const {'User-Agent': 'SimpleKiosk/1.0 gallery-screen'},
-      ),
+      CachedIdleImageProvider(next.imageUrl),
       context,
-    ).catchError((_) {});
+      onError: (_, __) {},
+    );
   }
 
   void _onYoutubeReady(String playbackId) {
@@ -1396,19 +1395,10 @@ class _IdleGalleryState extends State<_IdleGallery> {
             onError: () => _onYoutubeError(item.playbackId),
           )
         else
-          Image.network(
-            item.imageUrl,
-            headers: const {'User-Agent': 'SimpleKiosk/1.0 gallery-screen'},
+          CachedIdleImage(
+            url: item.imageUrl,
             fit: BoxFit.contain,
-            gaplessPlayback: true,
             filterQuality: FilterQuality.high,
-            loadingBuilder: (context, child, progress) {
-              if (progress == null) return child;
-              return const Center(
-                child: CircularProgressIndicator(color: Colors.white70),
-              );
-            },
-            errorBuilder: (_, __, ___) => const _IdleMediaFallback(),
           ),
         Positioned(
           left: 0,
@@ -1445,7 +1435,7 @@ class _IdleGalleryState extends State<_IdleGallery> {
         ? ColoredBox(color: Colors.black, child: slide)
         : ColoredBox(
             color: Colors.black,
-            child: AnimatedSwitcher(
+            child: IdleMediaSwitcher(
               duration: const Duration(milliseconds: 650),
               child: slide,
             ),
@@ -1616,10 +1606,9 @@ class _IdleUrlState extends State<_IdleUrl> {
     final youtubeVideoId = parseYoutubeVideoId(widget.url);
     if (youtubeVideoId != null) {
       if (_youtubeLoadFailed) {
-        return Image.network(
-          'https://i.ytimg.com/vi/$youtubeVideoId/hqdefault.jpg',
+        return CachedIdleImage(
+          url: 'https://i.ytimg.com/vi/$youtubeVideoId/hqdefault.jpg',
           fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const _IdleMediaFallback(),
         );
       }
       return _YouTubeIdlePlayer(
@@ -1677,6 +1666,7 @@ class _IdleFolderPlayer extends StatefulWidget {
 }
 
 class _IdleFolderPlayerState extends State<_IdleFolderPlayer> {
+  final _videoDisposal = IdleVideoDisposal();
   List<MediaItem>? _items;
   String? _error;
   int _index = 0;
@@ -1817,6 +1807,9 @@ class _IdleFolderPlayerState extends State<_IdleFolderPlayer> {
   }
 
   Future<void> _startVideo(MediaItem item) async {
+    final generation = _videoDisposal.generation;
+    await _videoDisposal.ready;
+    if (!mounted || generation != _videoDisposal.generation) return;
     final controller = item.isAsset
         ? VideoControllerFactory.asset(item.path)
         : VideoControllerFactory.file(item.path);
@@ -1826,10 +1819,9 @@ class _IdleFolderPlayerState extends State<_IdleFolderPlayer> {
     setState(() {}); // 로딩 표시.
 
     try {
-      await controller.initialize();
+      await controller.initialize().timeout(const Duration(seconds: 20));
       if (!mounted || _videoController != controller) {
         // 이미 다른 항목으로 넘어감.
-        await controller.dispose();
         return;
       }
       // 영상 종료 감지: 끝까지 재생되면 다음 항목으로.
@@ -1839,7 +1831,7 @@ class _IdleFolderPlayerState extends State<_IdleFolderPlayer> {
       await controller.setVolume(0); // 사이니지: 기본 무음(원하면 옵션화 가능).
       await controller.setLooping(false);
       await controller.play();
-      if (mounted) setState(() {});
+      if (mounted && identical(_videoController, controller)) setState(() {});
     } catch (e) {
       // 재생 실패 시 다음 항목으로 이동하되, 단일 항목은 반복 재시도하지 않는다.
       if (!mounted || _videoController != controller) return;
@@ -1867,6 +1859,7 @@ class _IdleFolderPlayerState extends State<_IdleFolderPlayer> {
   }
 
   void _disposeVideo() {
+    _videoDisposal.invalidate();
     final c = _videoController;
     if (c == null) return;
     if (_videoListenerAttached) {
@@ -1874,8 +1867,7 @@ class _IdleFolderPlayerState extends State<_IdleFolderPlayer> {
       _videoListenerAttached = false;
     }
     _videoController = null;
-    // dispose는 비동기지만 await하지 않음(다음 콘텐츠 우선).
-    c.dispose();
+    _videoDisposal.enqueue(c.dispose);
   }
 
   @override
@@ -1920,7 +1912,7 @@ class _IdleFolderPlayerState extends State<_IdleFolderPlayer> {
 
       final transition = widget.config.transition;
       if (transition == SlideshowTransition.fade) {
-        img = AnimatedSwitcher(
+        img = IdleMediaSwitcher(
           duration: const Duration(milliseconds: 600),
           child: SizedBox.expand(
             key: ValueKey(cur.path),

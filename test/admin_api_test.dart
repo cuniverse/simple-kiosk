@@ -126,9 +126,7 @@ void main() {
     }
   });
 
-  test(
-      'custom fixed IDs preserve hyphens, numbers and all 63 characters',
-      () {
+  test('custom fixed IDs preserve hyphens, numbers and all 63 characters', () {
     for (final id in [
       'yeouido',
       'church-lobby',
@@ -164,8 +162,7 @@ void main() {
     expect(candidates, [longId]);
   });
 
-  test(
-      'fixed ID persists and stale connections cannot overwrite a new ID',
+  test('fixed ID persists and stale connections cannot overwrite a new ID',
       () async {
     final root = await Directory.systemTemp.createTemp('assigned-id-test-');
     final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
@@ -817,6 +814,18 @@ void main() {
       );
       expect(hide.statusCode, 202);
       expect(action, 'hide');
+
+      final clearCacheUrl =
+          Uri.parse('http://127.0.0.1:$port/api/actions/clear-cache');
+      final unauthorizedClear = await client.post(clearCacheUrl);
+      expect(unauthorizedClear.statusCode, 401);
+      expect(action, 'hide');
+      final clearCache = await client.post(clearCacheUrl, headers: headers);
+      expect(clearCache.statusCode, 202);
+      expect(action, 'clear-cache');
+      // Keep the following shutdown checks independent of the cache action.
+      await client.post(Uri.parse('http://127.0.0.1:$port/api/actions/hide'),
+          headers: headers);
 
       final shutdownPcUrl =
           Uri.parse('http://127.0.0.1:$port/api/actions/shutdown-pc');

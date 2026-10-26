@@ -12,6 +12,7 @@ import '../service/diagnostic_issue_service.dart';
 import '../service/update_controller.dart';
 import '../service/windows_startup_service.dart';
 import 'admin_pin_keypad.dart';
+import 'cached_idle_image.dart';
 
 class UpdateAdminDialog {
   static final AdminPinStore _pinStore = AdminPinStore();
@@ -165,6 +166,7 @@ class _UpdateAdminPanelState extends State<_UpdateAdminPanel> {
   StartupLaunchMode _startupMode = StartupLaunchMode.signage;
   bool _startupBusy = false;
   bool _diagnosticIssueSubmitting = false;
+  bool _clearingCache = false;
   late final TextEditingController _startController;
   late final TextEditingController _endController;
   late final TextEditingController _adminApiPortController;
@@ -334,6 +336,25 @@ class _UpdateAdminPanelState extends State<_UpdateAdminPanel> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('업데이트 정책을 저장했습니다.')),
       );
+    }
+  }
+
+  Future<void> _clearCache() async {
+    if (_clearingCache) return;
+    setState(() => _clearingCache = true);
+    try {
+      await CachedIdleImageProvider.clearCache();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('화면 보호기 캐시를 초기화했습니다. 필요한 이미지를 다시 내려받습니다.'),
+      ));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('캐시 초기화에 실패했습니다: $error'),
+      ));
+    } finally {
+      if (mounted) setState(() => _clearingCache = false);
     }
   }
 
@@ -691,6 +712,17 @@ class _UpdateAdminPanelState extends State<_UpdateAdminPanel> {
                       child: FilledButton.tonal(
                         onPressed: controller.busy ? null : _save,
                         child: const Text('정책 저장'),
+                      ),
+                    ),
+                    const Divider(height: 28),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('화면 보호기 캐시'),
+                      subtitle: const Text(
+                          '저장된 이미지와 게시판 조회 캐시를 초기화합니다. 필요한 이미지는 다시 내려받습니다.'),
+                      trailing: OutlinedButton(
+                        onPressed: _clearingCache ? null : _clearCache,
+                        child: Text(_clearingCache ? '초기화 중…' : '캐시 초기화'),
                       ),
                     ),
                     const Divider(height: 28),

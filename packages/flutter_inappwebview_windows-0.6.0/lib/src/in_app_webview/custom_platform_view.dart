@@ -55,7 +55,15 @@ enum PointerButton { none, primary, secondary, tertiary }
 
 /// Pointer Event kind
 // Order must match InAppWebViewPointerEventKind (see in_app_webview.h)
-enum InAppWebViewPointerEventKind { activate, down, enter, leave, up, update, cancel }
+enum InAppWebViewPointerEventKind {
+  activate,
+  down,
+  enter,
+  leave,
+  up,
+  update,
+  cancel
+}
 
 /// Attempts to translate a button constant such as [kPrimaryMouseButton]
 /// to a [PointerButton]
@@ -123,42 +131,52 @@ class CustomPlatformViewController
     if (_isDisposed) {
       return;
     }
-    _textureId = (await _pluginChannel.invokeMethod<int>(
-        'createInAppWebView', arguments))!;
+    try {
+      _textureId = (await _pluginChannel.invokeMethod<int>(
+          'createInAppWebView', arguments))!;
+      // dispose can be requested while native WebView2 creation is pending.
+      // Leave the ID for dispose to release, but never publish a late view.
+      if (_isDisposed) return;
 
-    _methodChannel =
-        MethodChannel('com.pichillilorenzo/custom_platform_view_$_textureId');
-    _eventChannel = EventChannel(
-        'com.pichillilorenzo/custom_platform_view_${_textureId}_events');
-    _eventStreamSubscription =
-        _eventChannel.receiveBroadcastStream().listen((event) {
-      final map = event as Map<dynamic, dynamic>;
-      switch (map['type']) {
-        case 'cursorChanged':
-          _cursorStreamController.add(_getCursorByName(map['value']));
-          break;
-      }
-    });
+      _methodChannel =
+          MethodChannel('com.pichillilorenzo/custom_platform_view_$_textureId');
+      _eventChannel = EventChannel(
+          'com.pichillilorenzo/custom_platform_view_${_textureId}_events');
+      _eventStreamSubscription =
+          _eventChannel.receiveBroadcastStream().listen((event) {
+        final map = event as Map<dynamic, dynamic>;
+        switch (map['type']) {
+          case 'cursorChanged':
+            _cursorStreamController.add(_getCursorByName(map['value']));
+            break;
+        }
+      });
 
-    _methodChannel.setMethodCallHandler((call) {
-      throw MissingPluginException('Unknown method ${call.method}');
-    });
+      _methodChannel.setMethodCallHandler((call) {
+        throw MissingPluginException('Unknown method ${call.method}');
+      });
 
-    value = value.copyWith(isInitialized: true);
+      value = value.copyWith(isInitialized: true);
 
-    _creatingCompleter.complete();
+      _creatingCompleter.complete();
 
-    onPlatformViewCreated?.call(_textureId);
+      onPlatformViewCreated?.call(_textureId);
+    } finally {
+      // Also unblock disposal and size callbacks when native creation fails.
+      if (!_creatingCompleter.isCompleted) _creatingCompleter.complete();
+    }
   }
 
   @override
   Future<void> dispose() async {
+    if (_isDisposed) return;
+    _isDisposed = true;
     await _creatingCompleter.future;
-    if (!_isDisposed) {
-      _isDisposed = true;
-      await _eventStreamSubscription?.cancel();
+    await _eventStreamSubscription?.cancel();
+    if (_textureId != 0) {
       await _pluginChannel.invokeMethod('dispose', {"id": _textureId});
     }
+    await _cursorStreamController.close();
     super.dispose();
   }
 
@@ -276,12 +294,19 @@ class _CustomPlatformViewState extends State<CustomPlatformView> {
   void initState() {
     super.initState();
 
-    _controller.initialize(
-        onPlatformViewCreated: (id) {
-          widget.onPlatformViewCreated?.call(id);
-          setState(() {});
-        },
-        arguments: widget.creationParams);
+    _controller
+        .initialize(
+            onPlatformViewCreated: (id) {
+              if (!mounted) return;
+              widget.onPlatformViewCreated?.call(id);
+              if (mounted) setState(() {});
+            },
+            arguments: widget.creationParams)
+        .catchError((Object error, StackTrace stack) {
+      if (!mounted) return;
+      FlutterError.reportError(FlutterErrorDetails(
+          exception: error, stack: stack, library: 'Windows WebView creation'));
+    });
 
     // Report initial surface size and widget position
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -424,6 +449,7 @@ class _CustomPlatformViewState extends State<CustomPlatformView> {
     final box = _key.currentContext?.findRenderObject() as RenderBox?;
     if (box != null) {
       await _controller.ready;
+      if (!mounted || !_controller.value.isInitialized) return;
       unawaited(_controller._setSize(
           box.size, widget.scaleFactor ?? window.devicePixelRatio));
     }
@@ -433,6 +459,7 @@ class _CustomPlatformViewState extends State<CustomPlatformView> {
     final box = _key.currentContext?.findRenderObject() as RenderBox?;
     if (box != null) {
       await _controller.ready;
+      if (!mounted || !_controller.value.isInitialized) return;
       final position = box.localToGlobal(Offset.zero);
       unawaited(_controller._setPosition(
           position, widget.scaleFactor ?? window.devicePixelRatio));

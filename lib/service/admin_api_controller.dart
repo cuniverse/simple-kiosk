@@ -952,6 +952,7 @@ class AdminApiController extends ChangeNotifier {
           'restart',
           'shutdown',
           'shutdown-pc',
+          'clear-cache',
           'update'
         };
         if (!allowed.contains(action)) {

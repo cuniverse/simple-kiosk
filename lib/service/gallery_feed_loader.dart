@@ -6,6 +6,7 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 
 import '../model/idle_config.dart';
+import 'gallery_resource_cache.dart';
 
 /// 포토갤러리 게시물의 사진 한 장과 표시할 게시물 제목.
 class GalleryFeedItem {
@@ -55,25 +56,28 @@ class _LoadedGalleryPost {
 
 /// 그누보드 계열 갤러리 목록과 게시물 본문에서 사진을 수집한다.
 class GalleryFeedLoader {
-  static const Duration _requestTimeout = Duration(seconds: 15);
-  static const Map<String, String> _headers = {
-    'User-Agent': 'SimpleKiosk/1.0 gallery-screen',
-  };
-
-  final http.Client _client;
-  final bool _ownsClient;
+  final GalleryResourceCache _cache;
+  final bool _ownsCache;
   final DateTime Function() _now;
 
-  GalleryFeedLoader({http.Client? client, DateTime Function()? now})
-      : _client = client ?? http.Client(),
-        _ownsClient = client == null,
+  GalleryFeedLoader(
+      {http.Client? client,
+      DateTime Function()? now,
+      GalleryResourceCache? cache})
+      : _cache = cache ??
+            (client == null && now == null
+                ? GalleryResourceCache.shared
+                : GalleryResourceCache(
+                    client: client, now: now, persistent: false)),
+        _ownsCache = cache == null && (client != null || now != null),
         _now = now ?? DateTime.now;
 
   Future<List<GalleryFeedItem>> load(GalleryConfig config) async {
     final groups = await Future.wait(
       config.effectiveSources.map((source) async {
         try {
-          return await _loadBoard(source);
+          return await _loadBoard(
+              source, Duration(minutes: config.refreshIntervalMin));
         } catch (_) {
           return const <GalleryFeedItem>[];
         }
@@ -103,9 +107,10 @@ class GalleryFeedLoader {
 
   Future<List<GalleryFeedItem>> _loadBoard(
     GallerySourceConfig source,
+    Duration maxAge,
   ) async {
     final listUri = Uri.parse(source.url);
-    final listHtml = await _getText(listUri);
+    final listHtml = await _getText(listUri, maxAge);
     final parsedPosts = _parseGalleryPosts(listHtml, listUri);
     final requestedAt = _now();
     final posts = _selectGalleryCandidates(parsedPosts, source, requestedAt);
@@ -118,7 +123,7 @@ class GalleryFeedLoader {
       posts.map((post) async {
         var publishedAt = post.publishedDate;
         try {
-          final postHtml = await _getText(post.url);
+          final postHtml = await _getText(post.url, maxAge);
           publishedAt = parsePostPublishedAt(postHtml) ?? publishedAt;
           final youtubeVideoIds = parsePostYoutubeVideoIds(postHtml);
           if (youtubeVideoIds.isNotEmpty) {
@@ -194,20 +199,12 @@ class GalleryFeedLoader {
     return items;
   }
 
-  Future<String> _getText(Uri uri) async {
-    final response =
-        await _client.get(uri, headers: _headers).timeout(_requestTimeout);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw http.ClientException(
-        'HTTP ${response.statusCode}',
-        uri,
-      );
-    }
-    return utf8.decode(response.bodyBytes, allowMalformed: true);
-  }
+  Future<String> _getText(Uri uri, Duration maxAge) async => utf8.decode(
+      await _cache.read(uri, maxAge: maxAge, maxBytes: 2 * 1024 * 1024),
+      allowMalformed: true);
 
   void close() {
-    if (_ownsClient) _client.close();
+    if (_ownsCache) _cache.close();
   }
 }
 

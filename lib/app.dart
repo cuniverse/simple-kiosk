@@ -27,6 +27,7 @@ import 'service/font_resource_service.dart';
 import 'service/menu_config_loader.dart';
 import 'service/runtime_paths.dart';
 import 'widget/idle_gate.dart';
+import 'widget/cached_idle_image.dart';
 import 'widget/kiosk_file_content.dart';
 import 'widget/kiosk_webview.dart';
 import 'widget/navigation_menu.dart';
@@ -631,6 +632,9 @@ class _KioskHomeState extends State<_KioskHome> {
 
   Future<Map<String, dynamic>> _handleAdminAction(String action) async {
     switch (action) {
+      case 'clear-cache':
+        await CachedIdleImageProvider.clearCache();
+        return {'message': '화면 보호기 캐시를 초기화했습니다. 필요한 이미지를 다시 내려받습니다.'};
       case 'show':
         await _trayController.showWindow();
         return {'message': '사이니지 화면을 표시했습니다.'};

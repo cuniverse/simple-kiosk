@@ -37,8 +37,7 @@ namespace flutter_inappwebview_plugin
 
   TextureBridge::~TextureBridge()
   {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    StopInternal();
+    Stop();
     if (capture_item_) {
       capture_item_->remove_Closed(on_closed_token_);
     }
@@ -91,8 +90,17 @@ namespace flutter_inappwebview_plugin
 
   void TextureBridge::Stop()
   {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    StopInternal();
+    winrt::com_ptr<ABI::Windows::Foundation::IClosable> closing_session;
+    {
+      const std::lock_guard<std::mutex> lock(mutex_);
+      if (capture_session_) {
+        closing_session = capture_session_.try_as<ABI::Windows::Foundation::IClosable>();
+      }
+      StopInternal();
+    }
+    // Close may wait for/re-enter a capture callback. That callback must be
+    // able to acquire mutex_ and observe is_running_ == false.
+    if (closing_session) closing_session->Close();
   }
 
   void TextureBridge::StopInternal()
@@ -100,12 +108,9 @@ namespace flutter_inappwebview_plugin
     if (is_running_) {
       is_running_ = false;
       frame_pool_->remove_FrameArrived(on_frame_arrived_token_);
-      auto closable =
-        capture_session_.try_as<ABI::Windows::Foundation::IClosable>();
-      assert(closable);
-      closable->Close();
-      capture_session_ = nullptr;
     }
+    capture_session_ = nullptr;
+    last_frame_ = nullptr;
   }
 
   void TextureBridge::OnFrameArrived()
