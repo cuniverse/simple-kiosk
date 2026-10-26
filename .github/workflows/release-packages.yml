@@ -99,13 +99,24 @@ jobs:
             dist/simple-kiosk-windows-setup-${{ steps.release-version.outputs.archive-version }}.exe
           if-no-files-found: error
 
+      - name: Prepare release notes
+        shell: pwsh
+        run: |
+          $notes = Get-Content -LiteralPath 'RELEASE_NOTES.md' -Raw -Encoding UTF8
+          $pattern = '(?ms)^##\s+' + [regex]::Escape($env:RELEASE_VERSION) + '\s+\([^\r\n]+\)\r?\n(?<Body>.*?)(?=^##\s|\z)'
+          $section = [regex]::Match($notes, $pattern)
+          if (-not $section.Success -or [string]::IsNullOrWhiteSpace($section.Groups['Body'].Value)) {
+            throw "Release notes not found for $env:RELEASE_VERSION"
+          }
+          $section.Groups['Body'].Value.Trim() | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'release-notes.md') -Encoding UTF8
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
           name: 여의도성당Signage ${{ env.RELEASE_TAG }}
-          generate_release_notes: true
+          body_path: ${{ runner.temp }}/release-notes.md
           fail_on_unmatched_files: true
           overwrite_files: true
           files: |

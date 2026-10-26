@@ -924,7 +924,7 @@ GitHub 접속 없이 같은 버전 재설치와 이전 버전 설치를 요청�
   ID는 `config/admin-api.json`에 저장되어 다음 접속 때 먼저 사용됩니다. 저장된 ID가
   거절되면 자동 배정 모드에서는 다시 `ysignage1`부터 사용 가능한 ID를 찾아 저장값을 갱신합니다.
 - 앱 설정의 **원격 접속 ID 고정** 또는 웹 관리자 **관리 API 설정 → ID 지정 방식 → 수동 고정**에서
-  `yeouido`, `church-lobby`처럼 ID를 직접 입력하고 관리 API 설정을 저장할 수 있습니다.
+  `yeouido`, `church-lobby`처럼 ID를 직접 입력하고, 입력란 옆의 **관리 API·원격 연결 설정 저장**을 누릅니다.
   영문·숫자·하이픈 1~63자를 허용하며 처음과 끝은 영문 또는 숫자여야 합니다. 대문자는 소문자로 저장합니다.
   고정 여부(`webAdminSshForwardingIdFixed`)와 ID는 버전 폴더 밖의
   `config/admin-api.json`에 저장하여 재시작·업데이트 후에도 유지합니다.
