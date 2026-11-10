@@ -24,6 +24,7 @@ import 'service/admin_api_controller.dart';
 import 'service/app_logger.dart';
 import 'service/configuration_backup_service.dart';
 import 'service/font_resource_service.dart';
+import 'service/idle_input_recovery_policy.dart';
 import 'service/menu_config_loader.dart';
 import 'service/runtime_paths.dart';
 import 'widget/idle_gate.dart';
@@ -338,6 +339,8 @@ class _KioskHomeState extends State<_KioskHome> {
   int _languageSelectionGeneration = 0;
   bool _languageSelectionTransitioning = false;
   final IdleGateController _idleGateController = IdleGateController();
+  final IdleInputRecoveryPolicy _idleInputRecovery = IdleInputRecoveryPolicy();
+  final Stopwatch _uptime = Stopwatch()..start();
   late final UpdateController _updateController;
   late final KioskTrayController _trayController;
   late final AdminApiController _adminApiController;
@@ -1089,6 +1092,7 @@ class _KioskHomeState extends State<_KioskHome> {
   /// 이전 사용자의 로그인 세션이 다음 사용자에게 노출되지 않도록 **모든 쿠키를
   /// 삭제**한다. 캐시(이미지/JS/CSS) 는 유지해 다음 로딩 성능 손해는 없다.
   void _onEnterIdle() {
+    if (_restartForIdleInputRecovery()) return;
     if (_items.isEmpty) return;
     final languageIdAtEntry = _selectedLanguage.id;
     _updateController.setIdle(true);
@@ -1152,6 +1156,34 @@ class _KioskHomeState extends State<_KioskHome> {
         }
       }
     }();
+  }
+
+  /// 화면 보호기가 터치에 응답하지 않아 [IdleGate]가 강제로 해제했을 때 호출.
+  void _onIdleInputRecovered() {
+    if (_idleInputRecovery.recordRecovery(DateTime.now())) {
+      AppLogger.warning(
+        LogCategory.app,
+        'Idle input watchdog: repeated forced wakes; the app will restart at '
+        'the next screen saver entry.',
+      );
+    }
+  }
+
+  /// 무응답 강제 복구가 반복됐으면 사용자가 없는 화면 보호기 진입 시점에 재시작한다.
+  bool _restartForIdleInputRecovery() {
+    if (!Platform.isWindows ||
+        !_idleInputRecovery.shouldRestartOnIdle(uptime: _uptime.elapsed)) {
+      return false;
+    }
+    // 관리자 다이얼로그가 열려 있으면 작업을 끊지 않도록 다음 진입으로 미룬다.
+    if (ModalRoute.of(context)?.isCurrent == false) return false;
+    AppLogger.warning(
+      LogCategory.app,
+      'Idle input watchdog: restarting the app to reset touch input state.',
+    );
+    // 경고 로그가 파일에 기록될 시간을 준 뒤 재시작한다.
+    Timer(const Duration(milliseconds: 500), _restartApplication);
+    return true;
   }
 
   /// 대기화면에서 깨어날 때 호출.
@@ -1573,6 +1605,7 @@ class _KioskHomeState extends State<_KioskHome> {
             // 대기화면 진입 시 메모리 정리, 깨어날 때 첫 화면으로.
             onEnterIdle: _onEnterIdle,
             onWake: _onWake,
+            onInputRecovered: _onIdleInputRecovered,
             child: Stack(
               fit: StackFit.expand,
               children: [

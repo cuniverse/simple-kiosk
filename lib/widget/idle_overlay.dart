@@ -2,9 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:video_player/video_player.dart';
 
@@ -15,6 +13,7 @@ import '../service/idle_video_disposal.dart';
 import '../service/video_controller_factory.dart';
 import 'platform_file_image.dart';
 import 'cached_idle_image.dart';
+import 'idle_input_layer.dart';
 import 'idle_media_switcher.dart';
 
 /// 대기화면(attract screen) 위젯.
@@ -113,7 +112,7 @@ class IdleOverlay extends StatelessWidget {
       ),
     );
 
-    // 순환 콘텐츠는 내부에서 탭과 스와이프를 구분하고 방향키 입력도 처리한다.
+    // 순환 콘텐츠는 [IdleInputLayer]가 해제와 스와이프를 구분하고 방향키도 처리한다.
     if (config.modes.length > 1 ||
         config.mode == IdleMode.slideshow ||
         config.mode == IdleMode.folder ||
@@ -273,7 +272,6 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
   bool _videoListenerAttached = false;
   bool _videoLoadFailed = false;
   bool _youtubeLoadFailed = false;
-  double _horizontalDragDistance = 0;
 
   @override
   void initState() {
@@ -289,8 +287,9 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
     });
   }
 
-  void _move(int offset) {
-    if (widget.config.images.length < 2) return;
+  /// 이동할 항목이 없으면 false를 돌려 입력 계층이 화면 보호기를 해제하게 한다.
+  bool _move(int offset) {
+    if (widget.config.images.length < 2) return false;
     _timer?.cancel();
     _youtubeLoadTimer?.cancel();
     _disposeVideo();
@@ -300,7 +299,14 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
       _youtubeLoadFailed = false;
     });
     _playCurrent();
+    return true;
   }
+
+  Widget _withInput(Widget child) => IdleInputLayer(
+        onDismiss: widget.onDismiss,
+        onMove: _move,
+        child: child,
+      );
 
   void _playCurrent() {
     _timer?.cancel();
@@ -390,33 +396,6 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
     _videoDisposal.enqueue(controller.dispose);
   }
 
-  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-      _move(-1);
-      return KeyEventResult.handled;
-    }
-    if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
-      _move(1);
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
-  void _finishHorizontalDrag(DragEndDetails details) {
-    final velocity = details.velocity.pixelsPerSecond.dx;
-    final distance = _horizontalDragDistance;
-    _horizontalDragDistance = 0;
-    if (distance.abs() >= 40) {
-      _move(distance < 0 ? 1 : -1);
-    } else if (velocity.abs() >= 250) {
-      _move(velocity < 0 ? 1 : -1);
-    } else {
-      // 손가락이 조금 움직여 탭 판정이 취소돼도 해제 입력을 잃지 않는다.
-      widget.onDismiss();
-    }
-  }
-
   @override
   void dispose() {
     _timer?.cancel();
@@ -443,21 +422,7 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
               onEnded: () => _onYoutubeEnded(path),
               onError: () => _onYoutubeError(path),
             );
-      return Focus(
-        autofocus: true,
-        onKeyEvent: _handleKey,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onDismiss,
-          dragStartBehavior: DragStartBehavior.down,
-          onPanStart: (_) => _horizontalDragDistance = 0,
-          onPanUpdate: (details) {
-            _horizontalDragDistance += details.delta.dx;
-          },
-          onPanEnd: _finishHorizontalDrag,
-          child: ColoredBox(color: Colors.black, child: content),
-        ),
-      );
+      return _withInput(ColoredBox(color: Colors.black, child: content));
     }
     if (MediaScanner.isVideoPath(path)) {
       final controller = _videoController;
@@ -475,24 +440,8 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
                     child: VideoPlayer(controller),
                   ),
                 );
-      return Focus(
-        autofocus: true,
-        onKeyEvent: _handleKey,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onDismiss,
-          dragStartBehavior: DragStartBehavior.down,
-          onPanStart: (_) => _horizontalDragDistance = 0,
-          onPanUpdate: (details) {
-            _horizontalDragDistance += details.delta.dx;
-          },
-          onPanEnd: _finishHorizontalDrag,
-          child: ColoredBox(
-            key: ValueKey(path),
-            color: Colors.black,
-            child: video,
-          ),
-        ),
+      return _withInput(
+        ColoredBox(key: ValueKey(path), color: Colors.black, child: video),
       );
     }
     final image = _idleImageForPath(
@@ -510,21 +459,7 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
               child: image,
             ),
           );
-    return Focus(
-      autofocus: true,
-      onKeyEvent: _handleKey,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onDismiss,
-        dragStartBehavior: DragStartBehavior.down,
-        onPanStart: (_) => _horizontalDragDistance = 0,
-        onPanUpdate: (details) {
-          _horizontalDragDistance += details.delta.dx;
-        },
-        onPanEnd: _finishHorizontalDrag,
-        child: content,
-      ),
-    );
+    return _withInput(content);
   }
 }
 
@@ -600,7 +535,6 @@ class _IdleMixedPlayerState extends State<_IdleMixedPlayer> {
   String? _youtubeReadyId;
   final Set<String> _failedYoutubeIds = {};
   bool _loading = false;
-  double _horizontalDragDistance = 0;
 
   String get _memoryKey => [
         widget.config.modes.map((mode) => mode.name).join(','),
@@ -794,9 +728,10 @@ class _IdleMixedPlayerState extends State<_IdleMixedPlayer> {
     }
   }
 
-  void _move(int offset) {
+  /// 이동할 항목이 없으면 false를 돌려 입력 계층이 화면 보호기를 해제하게 한다.
+  bool _move(int offset) {
     final items = _items;
-    if (items == null || items.length < 2) return;
+    if (items == null || items.length < 2) return false;
     _itemTimer?.cancel();
     _youtubeLoadTimer?.cancel();
     _youtubeReadyId = null;
@@ -804,6 +739,7 @@ class _IdleMixedPlayerState extends State<_IdleMixedPlayer> {
     setState(() => _index = (_index + offset) % items.length);
     _remember();
     _playCurrent();
+    return true;
   }
 
   void _playCurrent() {
@@ -918,44 +854,10 @@ class _IdleMixedPlayerState extends State<_IdleMixedPlayer> {
     );
   }
 
-  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-      _move(-1);
-      return KeyEventResult.handled;
-    }
-    if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
-      _move(1);
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
-  Widget _withInput(Widget child) => Focus(
-        autofocus: true,
-        onKeyEvent: _handleKey,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onDismiss,
-          dragStartBehavior: DragStartBehavior.down,
-          onPanStart: (_) => _horizontalDragDistance = 0,
-          onPanUpdate: (details) {
-            _horizontalDragDistance += details.delta.dx;
-          },
-          onPanEnd: (details) {
-            final velocity = details.velocity.pixelsPerSecond.dx;
-            final distance = _horizontalDragDistance;
-            _horizontalDragDistance = 0;
-            if (distance.abs() >= 40) {
-              _move(distance < 0 ? 1 : -1);
-            } else if (velocity.abs() >= 250) {
-              _move(velocity < 0 ? 1 : -1);
-            } else {
-              widget.onDismiss();
-            }
-          },
-          child: child,
-        ),
+  Widget _withInput(Widget child) => IdleInputLayer(
+        onDismiss: widget.onDismiss,
+        onMove: _move,
+        child: child,
       );
 
   @override
@@ -1159,7 +1061,6 @@ class _IdleGalleryState extends State<_IdleGallery> {
   Timer? _youtubeLoadTimer;
   String? _youtubeReadyId;
   final Set<String> _failedYoutubeIds = {};
-  double _horizontalDragDistance = 0;
 
   @override
   void initState() {
@@ -1247,9 +1148,10 @@ class _IdleGalleryState extends State<_IdleGallery> {
     });
   }
 
-  void _move(int offset) {
+  /// 이동할 항목이 없으면 false를 돌려 입력 계층이 화면 보호기를 해제하게 한다.
+  bool _move(int offset) {
     final items = _items;
-    if (items == null || items.length < 2) return;
+    if (items == null || items.length < 2) return false;
     _slideTimer?.cancel();
     _youtubeLoadTimer?.cancel();
     _youtubeReadyId = null;
@@ -1259,6 +1161,7 @@ class _IdleGalleryState extends State<_IdleGallery> {
     _rememberCurrentPosition();
     _precacheNext();
     _scheduleNext();
+    return true;
   }
 
   void _rememberCurrentPosition() {
@@ -1269,33 +1172,6 @@ class _IdleGalleryState extends State<_IdleGallery> {
       currentImageUrl: items[_index].playbackId,
       order: items.map((item) => item.playbackId).toList(growable: false),
     );
-  }
-
-  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-      _move(-1);
-      return KeyEventResult.handled;
-    }
-    if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
-      _move(1);
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
-  void _finishHorizontalDrag(DragEndDetails details) {
-    final velocity = details.velocity.pixelsPerSecond.dx;
-    final distance = _horizontalDragDistance;
-    _horizontalDragDistance = 0;
-    if (distance.abs() >= 40) {
-      _move(distance < 0 ? 1 : -1);
-    } else if (velocity.abs() >= 250) {
-      _move(velocity < 0 ? 1 : -1);
-    } else {
-      // 손가락이 조금 움직여 탭 판정이 취소돼도 해제 입력을 잃지 않는다.
-      widget.onDismiss();
-    }
   }
 
   void _precacheNext() {
@@ -1349,23 +1225,11 @@ class _IdleGalleryState extends State<_IdleGallery> {
     }
   }
 
-  Widget _withInput(Widget child) {
-    return Focus(
-      autofocus: true,
-      onKeyEvent: _handleKeyEvent,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onDismiss,
-        dragStartBehavior: DragStartBehavior.down,
-        onPanStart: (_) => _horizontalDragDistance = 0,
-        onPanUpdate: (details) {
-          _horizontalDragDistance += details.delta.dx;
-        },
-        onPanEnd: _finishHorizontalDrag,
+  Widget _withInput(Widget child) => IdleInputLayer(
+        onDismiss: widget.onDismiss,
+        onMove: _move,
         child: child,
-      ),
-    );
-  }
+      );
 
   @override
   void dispose() {
@@ -1688,7 +1552,6 @@ class _IdleFolderPlayerState extends State<_IdleFolderPlayer> {
   Timer? _imageTimer;
   VideoPlayerController? _videoController;
   bool _videoListenerAttached = false;
-  double _horizontalDragDistance = 0;
 
   @override
   void initState() {
@@ -1758,47 +1621,19 @@ class _IdleFolderPlayerState extends State<_IdleFolderPlayer> {
     _playCurrent();
   }
 
-  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-      _move(-1);
-      return KeyEventResult.handled;
-    }
-    if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
-      _move(1);
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
+  /// 자동 재생은 항목이 하나여도 [_move]로 같은 항목을 다시 재생하지만, 사용자
+  /// 스와이프는 이동할 항목이 없으면 화면 보호기를 해제해야 한다.
+  bool _moveByUser(int offset) {
+    final items = _items;
+    if (items == null || items.length < 2) return false;
+    _move(offset);
+    return true;
   }
 
-  void _finishHorizontalDrag(DragEndDetails details) {
-    final velocity = details.velocity.pixelsPerSecond.dx;
-    final distance = _horizontalDragDistance;
-    _horizontalDragDistance = 0;
-    if (distance.abs() >= 40) {
-      _move(distance < 0 ? 1 : -1);
-    } else if (velocity.abs() >= 250) {
-      _move(velocity < 0 ? 1 : -1);
-    } else {
-      // 손가락이 조금 움직여 탭 판정이 취소돼도 해제 입력을 잃지 않는다.
-      widget.onDismiss();
-    }
-  }
-
-  Widget _withInput(Widget child) => Focus(
-        autofocus: true,
-        onKeyEvent: _handleKey,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onDismiss,
-          dragStartBehavior: DragStartBehavior.down,
-          onPanStart: (_) => _horizontalDragDistance = 0,
-          onPanUpdate: (details) {
-            _horizontalDragDistance += details.delta.dx;
-          },
-          onPanEnd: _finishHorizontalDrag,
-          child: child,
-        ),
+  Widget _withInput(Widget child) => IdleInputLayer(
+        onDismiss: widget.onDismiss,
+        onMove: _moveByUser,
+        child: child,
       );
 
   void _playCurrent() {
