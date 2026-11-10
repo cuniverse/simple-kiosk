@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -403,13 +404,16 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
   }
 
   void _finishHorizontalDrag(DragEndDetails details) {
-    final velocity = details.primaryVelocity ?? 0;
+    final velocity = details.velocity.pixelsPerSecond.dx;
     final distance = _horizontalDragDistance;
     _horizontalDragDistance = 0;
     if (distance.abs() >= 40) {
       _move(distance < 0 ? 1 : -1);
     } else if (velocity.abs() >= 250) {
       _move(velocity < 0 ? 1 : -1);
+    } else {
+      // 손가락이 조금 움직여 탭 판정이 취소돼도 해제 입력을 잃지 않는다.
+      widget.onDismiss();
     }
   }
 
@@ -445,11 +449,12 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onDismiss,
-          onHorizontalDragStart: (_) => _horizontalDragDistance = 0,
-          onHorizontalDragUpdate: (details) {
+          dragStartBehavior: DragStartBehavior.down,
+          onPanStart: (_) => _horizontalDragDistance = 0,
+          onPanUpdate: (details) {
             _horizontalDragDistance += details.delta.dx;
           },
-          onHorizontalDragEnd: _finishHorizontalDrag,
+          onPanEnd: _finishHorizontalDrag,
           child: ColoredBox(color: Colors.black, child: content),
         ),
       );
@@ -476,11 +481,12 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onDismiss,
-          onHorizontalDragStart: (_) => _horizontalDragDistance = 0,
-          onHorizontalDragUpdate: (details) {
+          dragStartBehavior: DragStartBehavior.down,
+          onPanStart: (_) => _horizontalDragDistance = 0,
+          onPanUpdate: (details) {
             _horizontalDragDistance += details.delta.dx;
           },
-          onHorizontalDragEnd: _finishHorizontalDrag,
+          onPanEnd: _finishHorizontalDrag,
           child: ColoredBox(
             key: ValueKey(path),
             color: Colors.black,
@@ -510,11 +516,12 @@ class _IdleSlideshowState extends State<_IdleSlideshow> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onDismiss,
-        onHorizontalDragStart: (_) => _horizontalDragDistance = 0,
-        onHorizontalDragUpdate: (details) {
+        dragStartBehavior: DragStartBehavior.down,
+        onPanStart: (_) => _horizontalDragDistance = 0,
+        onPanUpdate: (details) {
           _horizontalDragDistance += details.delta.dx;
         },
-        onHorizontalDragEnd: _finishHorizontalDrag,
+        onPanEnd: _finishHorizontalDrag,
         child: content,
       ),
     );
@@ -930,18 +937,21 @@ class _IdleMixedPlayerState extends State<_IdleMixedPlayer> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onDismiss,
-          onHorizontalDragStart: (_) => _horizontalDragDistance = 0,
-          onHorizontalDragUpdate: (details) {
+          dragStartBehavior: DragStartBehavior.down,
+          onPanStart: (_) => _horizontalDragDistance = 0,
+          onPanUpdate: (details) {
             _horizontalDragDistance += details.delta.dx;
           },
-          onHorizontalDragEnd: (details) {
-            final velocity = details.primaryVelocity ?? 0;
+          onPanEnd: (details) {
+            final velocity = details.velocity.pixelsPerSecond.dx;
             final distance = _horizontalDragDistance;
             _horizontalDragDistance = 0;
             if (distance.abs() >= 40) {
               _move(distance < 0 ? 1 : -1);
             } else if (velocity.abs() >= 250) {
               _move(velocity < 0 ? 1 : -1);
+            } else {
+              widget.onDismiss();
             }
           },
           child: child,
@@ -1275,13 +1285,16 @@ class _IdleGalleryState extends State<_IdleGallery> {
   }
 
   void _finishHorizontalDrag(DragEndDetails details) {
-    final velocity = details.primaryVelocity ?? 0;
+    final velocity = details.velocity.pixelsPerSecond.dx;
     final distance = _horizontalDragDistance;
     _horizontalDragDistance = 0;
     if (distance.abs() >= 40) {
       _move(distance < 0 ? 1 : -1);
     } else if (velocity.abs() >= 250) {
       _move(velocity < 0 ? 1 : -1);
+    } else {
+      // 손가락이 조금 움직여 탭 판정이 취소돼도 해제 입력을 잃지 않는다.
+      widget.onDismiss();
     }
   }
 
@@ -1343,11 +1356,12 @@ class _IdleGalleryState extends State<_IdleGallery> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onDismiss,
-        onHorizontalDragStart: (_) => _horizontalDragDistance = 0,
-        onHorizontalDragUpdate: (details) {
+        dragStartBehavior: DragStartBehavior.down,
+        onPanStart: (_) => _horizontalDragDistance = 0,
+        onPanUpdate: (details) {
           _horizontalDragDistance += details.delta.dx;
         },
-        onHorizontalDragEnd: _finishHorizontalDrag,
+        onPanEnd: _finishHorizontalDrag,
         child: child,
       ),
     );
@@ -1758,13 +1772,16 @@ class _IdleFolderPlayerState extends State<_IdleFolderPlayer> {
   }
 
   void _finishHorizontalDrag(DragEndDetails details) {
-    final velocity = details.primaryVelocity ?? 0;
+    final velocity = details.velocity.pixelsPerSecond.dx;
     final distance = _horizontalDragDistance;
     _horizontalDragDistance = 0;
     if (distance.abs() >= 40) {
       _move(distance < 0 ? 1 : -1);
     } else if (velocity.abs() >= 250) {
       _move(velocity < 0 ? 1 : -1);
+    } else {
+      // 손가락이 조금 움직여 탭 판정이 취소돼도 해제 입력을 잃지 않는다.
+      widget.onDismiss();
     }
   }
 
@@ -1774,11 +1791,12 @@ class _IdleFolderPlayerState extends State<_IdleFolderPlayer> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onDismiss,
-          onHorizontalDragStart: (_) => _horizontalDragDistance = 0,
-          onHorizontalDragUpdate: (details) {
+          dragStartBehavior: DragStartBehavior.down,
+          onPanStart: (_) => _horizontalDragDistance = 0,
+          onPanUpdate: (details) {
             _horizontalDragDistance += details.delta.dx;
           },
-          onHorizontalDragEnd: _finishHorizontalDrag,
+          onPanEnd: _finishHorizontalDrag,
           child: child,
         ),
       );
