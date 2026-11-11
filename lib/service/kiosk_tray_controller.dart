@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../app_identity.dart';
 import '../model/layout_config.dart';
+import 'usage_stats_service.dart';
 import 'windows_kiosk_mode.dart';
 
 class KioskTrayController with TrayListener, WindowListener {
@@ -126,6 +127,7 @@ class KioskTrayController with TrayListener, WindowListener {
   Future<void> exitApplication() async {
     if (!supported || _allowExit) return;
     _allowExit = true;
+    await UsageStatsService.instance.flush();
     await WindowsKioskMode.deactivate();
     await windowManager.setPreventClose(false);
     await trayManager.destroy();

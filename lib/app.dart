@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -41,6 +42,7 @@ import 'service/touch_input_guard.dart';
 import 'service/webview_data_service.dart';
 import 'service/app_health_signal.dart';
 import 'service/update_controller.dart';
+import 'service/usage_stats_service.dart';
 import 'service/update_service.dart';
 import 'service/user_manual_service.dart';
 import 'service/windows_firewall_service.dart';
@@ -340,6 +342,7 @@ class _KioskHomeState extends State<_KioskHome> {
   bool _languageSelectionTransitioning = false;
   final IdleGateController _idleGateController = IdleGateController();
   final IdleInputRecoveryPolicy _idleInputRecovery = IdleInputRecoveryPolicy();
+  final UsageStatsService _usageStats = UsageStatsService.instance;
   final Stopwatch _uptime = Stopwatch()..start();
   late final UpdateController _updateController;
   late final KioskTrayController _trayController;
@@ -465,6 +468,12 @@ class _KioskHomeState extends State<_KioskHome> {
     _selectedLanguageId = _defaultLanguageId();
     _selectedTopicId = _selectedLanguage.defaultTopicId;
     _selectedMenuId = _defaultMenu.id;
+    _configureUsageStats();
+    _usageStats.attach(
+      idle: widget.idle.isUsable && widget.idle.startOnLaunch,
+    );
+    // 히트 테스트와 무관하게 모든 터치를 이용 활동으로 센다(IdleGate와 같은 기준).
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onUsagePointerEvent);
     // 시작 화면보호기가 켜진 경우 첫 WebView를 즉시 만들지 않는다. IdleGate의
     // 초기 진입 콜백에서 화면보호기 뒤에 한 번만 mount해 Windows 플랫폼 뷰가
     // 생성 도중 교체되는 시작 경합을 피한다.
@@ -507,14 +516,49 @@ class _KioskHomeState extends State<_KioskHome> {
       beforeNetworkStart: (settings) async {
         await _windowsFirewallService.reconcile(settings);
       },
+      usageStatsProvider: (from, to) =>
+          _usageStats.query(from: from, to: to, labels: _usageLabels()),
+      usageStatsExporter: (from, to) =>
+          _usageStats.exportCsv(from: from, to: to, labels: _usageLabels()),
+      onRemoteInput: _usageStats.noteRemoteInput,
     );
     _adminApiController.addListener(_updateTrayWebAdminState);
     unawaited(_initializeTray());
     unawaited(_initializeAdminApi());
   }
 
+  void _configureUsageStats() {
+    _usageStats.configure(
+      idleGateEndsSessions: widget.idle.isUsable && widget.idle.timeoutSec > 0,
+      idleTimeoutSec: widget.idle.timeoutSec,
+    );
+  }
+
+  void _onUsagePointerEvent(PointerEvent event) {
+    if (event is PointerDownEvent ||
+        event is PointerMoveEvent ||
+        event is PointerSignalEvent) {
+      _usageStats.onPointerActivity();
+    }
+  }
+
+  /// 통계 화면에 ID 대신 보여줄 현재 설정의 언어·주제·메뉴 이름.
+  Map<String, String> _usageLabels() => {
+        for (final language in widget.languages) ...{
+          usageLanguageKey(language.id): language.label,
+          for (final topic in language.effectiveTopics) ...{
+            usageTopicKey(language.id, topic.id): topic.label,
+            for (final item in topic.items)
+              usageMenuKey(language.id, topic.id, item.id): item.title,
+          },
+        },
+      };
+
   @override
   void dispose() {
+    GestureBinding.instance.pointerRouter
+        .removeGlobalRoute(_onUsagePointerEvent);
+    _usageStats.detach();
     _pendingOverlayTimer?.cancel();
     _pendingTimeoutTimer?.cancel();
     unawaited(_trayController.dispose());
@@ -686,17 +730,23 @@ class _KioskHomeState extends State<_KioskHome> {
 
   void _restartApplication() {
     unawaited(
-      Process.start(
-        Platform.resolvedExecutable,
-        const ['--restart-delay'],
-        mode: ProcessStartMode.detached,
-      ).then((_) => exit(0)),
+      _usageStats
+          .flush()
+          .then(
+            (_) => Process.start(
+              Platform.resolvedExecutable,
+              const ['--restart-delay'],
+              mode: ProcessStartMode.detached,
+            ),
+          )
+          .then((_) => exit(0)),
     );
   }
 
   @override
   void didUpdateWidget(covariant _KioskHome oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _configureUsageStats();
     if (oldWidget.layout.keyboardMode != widget.layout.keyboardMode) {
       SystemKeyboard.configure(widget.layout.keyboardMode);
     }
@@ -821,6 +871,7 @@ class _KioskHomeState extends State<_KioskHome> {
       return;
     }
     final topic = language.effectiveTopics[topicIndex];
+    _usageStats.recordTopicSelection(language.id, topic.id);
     final selectionChanged =
         language.id != _selectedLanguageId || topic.id != _selectedTopicId;
     _languageSelectionTransitioning = true;
@@ -1002,6 +1053,8 @@ class _KioskHomeState extends State<_KioskHome> {
     } else {
       _lastTapAt = now;
       _lastTapSlot = slot;
+      // 더블 탭(새로 고침)의 두 번째 탭은 같은 선택이므로 한 번만 센다.
+      _usageStats.recordMenuSelection(slot.languageId, slot.topicId, item.id);
     }
 
     // 항목별 설정이 있으면 우선, 없으면 layout 기본값.
@@ -1092,6 +1145,7 @@ class _KioskHomeState extends State<_KioskHome> {
   /// 이전 사용자의 로그인 세션이 다음 사용자에게 노출되지 않도록 **모든 쿠키를
   /// 삭제**한다. 캐시(이미지/JS/CSS) 는 유지해 다음 로딩 성능 손해는 없다.
   void _onEnterIdle() {
+    _usageStats.onEnterIdle();
     if (_restartForIdleInputRecovery()) return;
     if (_items.isEmpty) return;
     final languageIdAtEntry = _selectedLanguage.id;
@@ -1190,6 +1244,7 @@ class _KioskHomeState extends State<_KioskHome> {
   ///
   /// 이미 [_onEnterIdle] 에서 정리되었으므로 여기서는 인덱스만 홈으로 보장한다.
   void _onWake() {
+    _usageStats.onWake();
     _updateController.setIdle(false);
     if (_items.isEmpty) return;
     setState(() {
@@ -1389,14 +1444,19 @@ class _KioskHomeState extends State<_KioskHome> {
 
   Future<void> _showAdminSettings() async {
     if (!mounted) return;
-    await UpdateAdminDialog.show(
-      context,
-      _updateController,
-      adminApiController: _adminApiController,
-      onExit: _exitApplication,
-      keyboardMode: widget.layout.keyboardMode,
-      onKeyboardModeChanged: _saveKeyboardMode,
-    );
+    _usageStats.setAdminActive(true);
+    try {
+      await UpdateAdminDialog.show(
+        context,
+        _updateController,
+        adminApiController: _adminApiController,
+        onExit: _exitApplication,
+        keyboardMode: widget.layout.keyboardMode,
+        onKeyboardModeChanged: _saveKeyboardMode,
+      );
+    } finally {
+      _usageStats.setAdminActive(false);
+    }
   }
 
   Future<void> _saveKeyboardMode(KeyboardMode mode) async {

@@ -32,6 +32,13 @@
     .preview-toolbar{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:14px}.preview-toolbar label{width:150px}.preview-stage{position:relative;display:grid;place-items:center;min-height:300px;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--line);border-radius:9px;background:#08090a}.preview-stage img{width:100%;height:100%;object-fit:contain;user-select:none;touch-action:none}.preview-stage img[data-clickable="true"]{cursor:pointer}.preview-placeholder{padding:24px;text-align:center;color:var(--muted)}.preview-meta{margin:10px 0 0;color:var(--muted);font-size:13px}
     @media(max-width:760px){body{padding:10px}.settings-shell{grid-template-columns:1fr}.settings-nav{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.settings-nav button{width:auto;white-space:nowrap}.settings-nav button.active{border-left:0;border-bottom:3px solid var(--blue);padding-left:18px}.settings-content{padding:18px 14px}.field-grid{grid-template-columns:1fr}.wide{grid-column:auto}.theme-controls{grid-template-columns:1fr 1fr}.theme-controls label{grid-column:1/-1}.file-list-head,.file-row{grid-template-columns:38px minmax(180px,1fr) 90px}.file-list-head>:nth-child(4),.file-list-head>:nth-child(5),.file-row>:nth-child(4),.file-row>:nth-child(5){display:none}.file-search{width:100%;max-width:none}.file-addressbar{flex-wrap:wrap}.file-address{flex-basis:100%}}
     .preview-stage img{position:absolute;inset:0;display:block}.preview-viewer.expanded{position:fixed;inset:12px;z-index:900;background:var(--panel);padding:16px;border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;box-shadow:0 0 0 30px #000b}.preview-viewer.expanded .preview-stage{flex:1;min-height:0;height:auto;aspect-ratio:auto}.preview-viewer.expanded .preview-toolbar{flex:none}body.preview-expanded{overflow:hidden}body.preview-expanded #message{position:fixed;bottom:20px;left:28px;right:28px;z-index:950}
+    .usage-filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:14px 0 6px}.usage-filters label{width:160px}.usage-filters label span{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}.usage-presets{display:flex;border:1px solid #484b50;border-radius:6px;overflow:hidden}.usage-presets button{background:transparent;border-radius:0;color:#c8cbd0;font-weight:500;padding:10px 13px}.usage-presets button.active{background:#2563eb;color:#fff}
+    .usage-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0 24px}.usage-kpi{padding:14px;border:1px solid var(--line);border-radius:8px;background:#141619}.usage-kpi .k{color:var(--muted);font-size:13px}.usage-kpi .v{font-size:28px;font-weight:650;margin:4px 0 2px;font-variant-numeric:tabular-nums}.usage-kpi .s{color:var(--muted);font-size:12px;line-height:1.4}
+    .usage-plot{position:relative;margin:0 0 26px 40px}.usage-bars{position:relative;display:flex;align-items:flex-end;gap:2px;height:180px;border-bottom:1px solid #484b50}.usage-bars .bar{position:relative;z-index:1;flex:1 1 0;min-width:1px;height:100%;display:flex;align-items:flex-end}.usage-bars .bar i{display:block;width:100%;background:var(--blue);border-radius:4px 4px 0 0}.usage-bars .bar:hover{background:#ffffff0d}.usage-bars .bar:hover i{filter:brightness(1.25)}.usage-grid{position:absolute;left:0;right:0;border-top:1px solid #2a2d32}.usage-grid span{position:absolute;right:100%;top:-8px;width:36px;padding-right:6px;text-align:right;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}.usage-xaxis{position:relative;height:20px;margin-top:5px}.usage-xaxis span{position:absolute;transform:translateX(-50%);white-space:nowrap;color:var(--muted);font-size:12px}
+    .usage-heat{display:grid;grid-template-columns:30px repeat(24,minmax(0,1fr));gap:2px;max-width:820px}.usage-heat .cell{height:24px;border-radius:3px;background:#1f2226}.usage-heat .cell:hover{outline:1px solid #e5e7eb}.usage-heat .axis{color:var(--muted);font-size:12px;line-height:24px}.usage-heat .hour{line-height:1.2;white-space:nowrap}.usage-legend{display:flex;align-items:center;gap:4px;margin:8px 0 26px 32px;color:var(--muted);font-size:12px}.usage-legend i{width:18px;height:12px;border-radius:2px}
+    .usage-columns{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:26px}.usage-rank{max-height:440px;overflow:auto;margin-bottom:22px}.usage-rank .r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:8px 2px;border-bottom:1px solid #24272b}.usage-rank .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.usage-rank .n small{color:var(--muted);margin-left:7px}.usage-rank .c{color:#d7d9dd;font-variant-numeric:tabular-nums;white-space:nowrap}.usage-rank .b{grid-column:1/-1;height:6px;border-radius:3px;background:#22262b}.usage-rank .b i{display:block;height:100%;border-radius:3px;background:var(--blue)}
+    #usageTip{position:fixed;z-index:1100;pointer-events:none;padding:6px 9px;border:1px solid #484b50;border-radius:6px;background:#0b0c0e;color:#f3f4f6;font-size:13px;white-space:nowrap;box-shadow:0 4px 14px #0009}
+    @media(max-width:760px){.usage-columns{grid-template-columns:1fr}.usage-heat .cell{height:18px}.usage-heat .axis{line-height:18px}}
   </style>
 </head>
 <body>
@@ -50,7 +57,7 @@
   </section>
 
   <div id="admin" class="hidden">
-    <nav class="admin-tabs"><button data-admin-tab="status" class="active">실행 상태</button><button data-admin-tab="preview">화면 미리보기</button><button data-admin-tab="api">관리 API 설정</button><button data-admin-tab="files">파일 관리</button><button data-admin-tab="menu">사이니지 구성</button><button data-admin-tab="diagnostics">백업·진단</button></nav>
+    <nav class="admin-tabs"><button data-admin-tab="status" class="active">실행 상태</button><button data-admin-tab="preview">화면 미리보기</button><button data-admin-tab="usage">사용 통계</button><button data-admin-tab="api">관리 API 설정</button><button data-admin-tab="files">파일 관리</button><button data-admin-tab="menu">사이니지 구성</button><button data-admin-tab="diagnostics">백업·진단</button></nav>
     <section id="adminTabStatus" class="card admin-panel">
       <div class="row"><h2 class="grow">실행 상태</h2><button class="secondary" id="refresh">새로고침</button><button class="secondary" id="logout">로그아웃</button></div>
       <pre id="status">불러오는 중…</pre>
@@ -75,6 +82,24 @@
       <p id="screenPreviewMeta" class="preview-meta" aria-live="polite">연결 준비 중</p>
     </section>
 
+    <section id="adminTabUsage" class="card admin-panel hidden">
+      <div class="row"><div class="grow"><h2>사용 통계</h2><p class="muted">화면보호기를 깨운 순간부터 다시 화면보호기로 돌아갈 때까지를 이용 1회로 셉니다. 이용 시간은 첫 터치부터 마지막 터치까지입니다. 웹 관리자 미리보기로 조작했거나 관리자 설정을 연 이용은 제외하며, 기록은 이 기기에 3년간 보관합니다.</p></div><button class="secondary" id="usageCsv">CSV 내려받기</button></div>
+      <div class="usage-filters"><div class="usage-presets" id="usagePresets"><button data-usage-days="1">오늘</button><button data-usage-days="7">7일</button><button data-usage-days="30" class="active">30일</button><button data-usage-days="90">90일</button><button data-usage-days="365">1년</button><button data-usage-days="1096">3년</button></div><label><span>시작일</span><input id="usageFrom" type="date"></label><label><span>종료일</span><input id="usageTo" type="date"></label><button id="usageApply">조회</button></div>
+      <p id="usageStatus" class="muted" role="status">불러오는 중…</p>
+      <div id="usageBody" class="hidden">
+        <div class="usage-kpis" id="usageKpis"></div>
+        <h3 id="usageTrendTitle">일별 이용 횟수</h3>
+        <div class="usage-plot"><div class="usage-bars" id="usageBars"></div><div class="usage-xaxis" id="usageXAxis"></div></div>
+        <h3>요일·시간대별 이용 횟수</h3>
+        <div class="usage-heat" id="usageHeat"></div>
+        <div class="usage-legend" id="usageLegend"></div>
+        <div class="usage-columns">
+          <div><h3>메뉴 선택 순위</h3><p class="muted">방문자가 직접 누른 횟수입니다. 주제를 고르면 바로 열리는 기본 메뉴는 주제 선택으로 집계합니다.</p><div class="usage-rank" id="usageMenus"></div></div>
+          <div><h3>주제 선택 순위</h3><div class="usage-rank" id="usageTopics"></div><h3>언어별 이용</h3><div class="usage-rank" id="usageLanguages"></div></div>
+        </div>
+      </div>
+      <div id="usageTip" class="hidden"></div>
+    </section>
     <section id="adminTabApi" class="card admin-panel hidden">
       <h2>관리 API 설정</h2><p class="warning">HTTP PIN 인증이므로 신뢰할 수 있는 내부망에서만 사용하고 Windows 방화벽으로 접근 대상을 제한하세요.</p>
       <div class="row"><label>사용 여부<select id="apiEnabled"><option value="true">사용</option><option value="false">사용 안 함</option></select></label><label>포트<input id="apiPort" type="number" min="1" max="65535"></label></div>
@@ -364,7 +389,7 @@ $('reauthForm').addEventListener('submit',async e=>{e.preventDefault();const sub
 $('refresh').onclick=refreshAll;$('logout').onclick=()=>logout();$('loadConfig').onclick=()=>loadConfig().then(()=>message('적용 중인 설정을 다시 불러왔습니다.')).catch(e=>message(e.message,true));$('settingsSearch').oninput=filterSettings;
 document.querySelectorAll('[data-section]').forEach(button=>button.onclick=()=>{document.querySelectorAll('[data-section]').forEach(v=>v.classList.toggle('active',v===button));activeSection=button.dataset.section;$('settingsSearch').value='';renderSettings()});
 const requestedAdminTab=new URLSearchParams(location.search).get('tab'),requestedIssueFocus=new URLSearchParams(location.search).get('issue')==='1';
-function selectAdminTab(name){const button=document.querySelector(`[data-admin-tab="${name}"]`);if(!button)return;if(activeAdminTab==='preview'&&name!=='preview'){stopScreenPreview();setPreviewExpanded(false)}activeAdminTab=name;document.querySelectorAll('[data-admin-tab]').forEach(v=>v.classList.toggle('active',v===button));document.querySelectorAll('.admin-panel').forEach(panel=>panel.classList.add('hidden'));$(`adminTab${name[0].toUpperCase()}${name.slice(1)}`).classList.remove('hidden');if(name==='preview'){startScreenPreview();loadStatus().catch(()=>$('screenPreviewVersion').textContent='사이니지 버전: 확인 실패')}if(name==='files'&&!fileEntries.length)loadFiles().catch(()=>{});if(name==='diagnostics'&&requestedIssueFocus)setTimeout(()=>$('issueTitle').focus(),0)}
+function selectAdminTab(name){const button=document.querySelector(`[data-admin-tab="${name}"]`);if(!button)return;if(activeAdminTab==='preview'&&name!=='preview'){stopScreenPreview();setPreviewExpanded(false)}activeAdminTab=name;document.querySelectorAll('[data-admin-tab]').forEach(v=>v.classList.toggle('active',v===button));document.querySelectorAll('.admin-panel').forEach(panel=>panel.classList.add('hidden'));$(`adminTab${name[0].toUpperCase()}${name.slice(1)}`).classList.remove('hidden');if(name==='preview'){startScreenPreview();loadStatus().catch(()=>$('screenPreviewVersion').textContent='사이니지 버전: 확인 실패')}if(name==='files'&&!fileEntries.length)loadFiles().catch(()=>{});if(name==='usage')loadUsageStats();if(name==='diagnostics'&&requestedIssueFocus)setTimeout(()=>$('issueTitle').focus(),0)}
 document.querySelectorAll('[data-admin-tab]').forEach(button=>button.onclick=()=>selectAdminTab(button.dataset.adminTab));
 $('fileBack').onclick=goFileBack;$('fileUp').onclick=()=>filePath&&navigateFiles(fileParent(filePath));$('fileRefresh').onclick=()=>loadFiles();$('fileNewFolder').onclick=createFileFolder;$('fileUpload').onclick=()=>$('fileUploadInput').click();$('fileUploadInput').onchange=()=>uploadFiles($('fileUploadInput').files);$('fileDownload').onclick=downloadSelectedFile;$('fileRename').onclick=renameSelectedFile;$('fileDelete').onclick=deleteSelectedFile;$('fileSearch').oninput=renderFiles;
 document.querySelectorAll('[data-file-sort]').forEach(button=>button.onclick=()=>{const next=button.dataset.fileSort;if(fileSort===next)fileSortDirection*=-1;else{fileSort=next;fileSortDirection=1}renderFiles()});
@@ -425,6 +450,102 @@ $('installUpdateZip').onclick=async()=>{
  catch(e){$('updateZipStatus').textContent='설치 요청 실패: '+e.message;message(e.message,true)}
  finally{updateZipBusy=false;updateZipControls()}
 };
+// 사용 통계
+const usageWeekdays=['월','화','수','목','금','토','일'];
+let usageRange=null,usageRequest=0;
+function usageDay(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
+function usagePresetRange(days,today=new Date()){return{from:usageDay(new Date(today.getFullYear(),today.getMonth(),today.getDate()-(days-1))),to:usageDay(today)}}
+function usageDuration(seconds){
+ seconds=Math.round(seconds);if(seconds<60)return `${seconds}초`;
+ const minutes=Math.floor(seconds/60);if(minutes<60)return seconds%60?`${minutes}분 ${seconds%60}초`:`${minutes}분`;
+ const hours=Math.floor(minutes/60).toLocaleString('ko-KR');return minutes%60?`${hours}시간 ${minutes%60}분`:`${hours}시간`
+}
+function usagePercent(part,whole){if(!whole)return '–';const value=part/whole*100;return `${value>0&&value<10?value.toFixed(1):Math.round(value)}%`}
+function usageCount(value){return Number(value).toLocaleString('ko-KR')}
+// 축 최댓값: 절반 눈금도 정수가 되는 값으로 올림한다.
+function usageNiceMax(value){if(value<=10)return Math.max(2,Math.ceil(value/2)*2);const unit=10**Math.floor(Math.log10(value));return[1,1.2,1.6,2,2.4,3,4,5,6,8,10].map(step=>Math.round(step*unit)).find(step=>step>=value)}
+// 기간이 길면 주·월 단위로 묶어 막대 수를 읽을 수 있는 범위로 유지한다.
+function usageBuckets(daily){
+ const mode=daily.length<=45?'day':daily.length<=370?'week':'month',buckets=new Map();
+ daily.forEach(day=>{
+  let key=day.date;
+  if(mode==='month')key=day.date.slice(0,7);
+  else if(mode==='week'){const start=new Date(`${day.date}T00:00:00`);start.setDate(start.getDate()-(start.getDay()+6)%7);key=usageDay(start)}
+  const bucket=buckets.get(key)||{from:day.date,to:day.date,sessions:0};
+  bucket.sessions+=day.sessions;bucket.to=day.date;buckets.set(key,bucket)
+ });
+ return{mode,buckets:[...buckets.values()]}
+}
+function usageShortDate(date){return `${Number(date.slice(5,7))}/${Number(date.slice(8,10))}`}
+function usageBucketLabel(bucket,mode){
+ if(mode==='month')return `${bucket.from.slice(0,4)}년 ${Number(bucket.from.slice(5,7))}월`;
+ if(mode==='week')return bucket.from===bucket.to?usageShortDate(bucket.from):`${usageShortDate(bucket.from)}~${usageShortDate(bucket.to)}`;
+ const date=new Date(`${bucket.from}T00:00:00`);return `${usageShortDate(bucket.from)} (${usageWeekdays[(date.getDay()+6)%7]})`
+}
+function usageSummary(data){
+ const totals=data.totals,days=data.daily.length||1,engaged=totals.engagedSessions;
+ return[
+  {label:'이용 횟수',value:`${usageCount(totals.sessions)}회`,note:`하루 평균 ${(totals.sessions/days).toFixed(1)}회 · 이용한 날 ${totals.activeDays}일`},
+  {label:'평균 이용 시간',value:engaged?usageDuration(totals.engagedDurationSeconds/engaged):'–',note:'바로 떠난 이용 제외'},
+  {label:'1회당 메뉴 선택',value:engaged?`${(totals.menuSelections/engaged).toFixed(1)}개`:'–',note:`메뉴 선택 ${usageCount(totals.menuSelections)}회`},
+  {label:'바로 떠난 비율',value:usagePercent(totals.bounceSessions,totals.sessions),note:`${data.bounceSeconds}초 안에 아무것도 고르지 않고 끝난 이용 ${usageCount(totals.bounceSessions)}회`},
+  {label:'이용률',value:usagePercent(totals.durationSeconds,totals.uptimeSeconds),note:totals.uptimeSeconds?`가동 ${usageDuration(totals.uptimeSeconds)} 중 이용 ${usageDuration(totals.durationSeconds)}`:'가동 시간 기록 없음'}
+ ]
+}
+function renderUsageKpis(data){$('usageKpis').replaceChildren(...usageSummary(data).map(item=>{const tile=node('div','usage-kpi');tile.append(node('div','k',item.label),node('div','v',item.value),node('div','s',item.note));return tile}))}
+function renderUsageTrend(data){
+ const{mode,buckets}=usageBuckets(data.daily),max=usageNiceMax(Math.max(...buckets.map(bucket=>bucket.sessions))),bars=$('usageBars'),axis=$('usageXAxis');
+ $('usageTrendTitle').textContent=`${{day:'일별',week:'주별',month:'월별'}[mode]} 이용 횟수`;
+ bars.replaceChildren(...[max,max/2].map((value,index)=>{const line=node('div','usage-grid');line.style.top=`${index*50}%`;line.append(node('span','',usageCount(value)));return line}));
+ buckets.forEach(bucket=>{const bar=node('div','bar'),fill=node('i');fill.style.height=`${bucket.sessions/max*100}%`;if(bucket.sessions)fill.style.minHeight='2px';bar.dataset.tip=`${usageBucketLabel(bucket,mode)} · ${usageCount(bucket.sessions)}회`;bar.append(fill);bars.append(bar)});
+ const ticks=Math.min(buckets.length,7),labels=[];
+ for(let tick=0;tick<ticks;tick++){const index=ticks===1?0:Math.round(tick*(buckets.length-1)/(ticks-1)),bucket=buckets[index],label=node('span','',mode==='month'?`${bucket.from.slice(2,4)}.${bucket.from.slice(5,7)}`:usageShortDate(bucket.from));label.style.left=`${(index+.5)/buckets.length*100}%`;labels.push(label)}
+ axis.replaceChildren(...labels)
+}
+function usageHeatColor(value,max){return value?`rgba(59,130,246,${(.22+.78*value/max).toFixed(2)})`:''}
+function renderUsageHeat(data){
+ const heat=$('usageHeat'),max=Math.max(1,...data.heatmap.flat()),cells=[node('span','axis')];
+ for(let hour=0;hour<24;hour++)cells.push(node('span','axis hour',hour%3===0?`${hour}시`:''));
+ data.heatmap.forEach((row,weekday)=>{cells.push(node('span','axis',usageWeekdays[weekday]));row.forEach((value,hour)=>{const cell=node('div','cell');cell.style.background=usageHeatColor(value,max);cell.dataset.tip=`${usageWeekdays[weekday]}요일 ${hour}시 · ${usageCount(value)}회`;cells.push(cell)})});
+ heat.replaceChildren(...cells);
+ const legend=[node('span','','0회'),node('i')];legend[1].style.background='#1f2226';
+ [.25,.5,.75,1].forEach(step=>{const swatch=node('i');swatch.style.background=usageHeatColor(Math.max(1,max*step),max);legend.push(swatch)});
+ legend.push(node('span','',`${usageCount(max)}회`));$('usageLegend').replaceChildren(...legend)
+}
+function renderUsageRank(id,rows,emptyText){
+ const list=$(id),total=rows.reduce((sum,row)=>sum+row.count,0),max=Math.max(1,...rows.map(row=>row.count));
+ if(!rows.length){list.replaceChildren(node('p','muted',emptyText));return}
+ list.replaceChildren(...rows.map(row=>{
+  const item=node('div','r'),name=node('span','n',row.name),bar=node('span','b'),fill=node('i');
+  if(row.context)name.append(node('small','',row.context));name.title=[row.name,row.context].filter(Boolean).join(' · ');
+  fill.style.width=`${row.count/max*100}%`;bar.append(fill);item.append(name,node('span','c',`${usageCount(row.count)}회 · ${usagePercent(row.count,total)}`),bar);return item
+ }))
+}
+function renderUsageStats(data){
+ const status=$('usageStatus'),body=$('usageBody'),totals=data.totals;
+ if(!data.available){body.classList.add('hidden');status.textContent='이 기기에서는 사용 통계를 기록하지 않습니다.';return}
+ const excluded=totals.excludedSessions?` 원격 조작·관리자 설정으로 제외한 이용 ${usageCount(totals.excludedSessions)}회.`:'';
+ if(!totals.sessions){body.classList.add('hidden');status.textContent=`${data.from} ~ ${data.to} 기간에 기록된 이용이 없습니다. 사용 통계는 이 기능이 포함된 버전을 설치한 뒤부터 기록됩니다.${excluded}`;return}
+ status.textContent=`${data.from} ~ ${data.to} · ${data.daily.length}일.${excluded}`;
+ const removed=row=>row.current?'':' (삭제됨)';
+ renderUsageKpis(data);renderUsageTrend(data);renderUsageHeat(data);
+ renderUsageRank('usageMenus',data.menus.map(row=>({name:row.label+removed(row),context:`${row.languageLabel} › ${row.topicLabel}`,count:row.count})),'메뉴를 선택한 기록이 없습니다.');
+ renderUsageRank('usageTopics',data.topics.map(row=>({name:row.label+removed(row),context:row.languageLabel,count:row.count})),'주제를 선택한 기록이 없습니다.');
+ renderUsageRank('usageLanguages',data.languages.map(row=>({name:row.label,count:row.sessions})),'언어를 선택한 기록이 없습니다.');
+ body.classList.remove('hidden')
+}
+async function loadUsageStats(range=usageRange||usagePresetRange(30)){
+ usageRange=range;$('usageFrom').value=range.from;$('usageTo').value=range.to;
+ const request=++usageRequest;$('usageStatus').textContent='불러오는 중…';
+ try{const data=await api(`/api/usage-stats?from=${range.from}&to=${range.to}`);if(request===usageRequest)renderUsageStats(data)}
+ catch(e){if(request!==usageRequest)return;$('usageBody').classList.add('hidden');$('usageStatus').textContent=`사용 통계를 불러오지 못했습니다: ${e.message}`}
+}
+function selectUsagePreset(button){document.querySelectorAll('[data-usage-days]').forEach(v=>v.classList.toggle('active',v===button))}
+document.querySelectorAll('[data-usage-days]').forEach(button=>button.onclick=()=>{selectUsagePreset(button);loadUsageStats(usagePresetRange(Number(button.dataset.usageDays)))});
+$('usageApply').onclick=()=>{const from=$('usageFrom').value,to=$('usageTo').value;if(!from||!to||from>to){message('시작일과 종료일을 확인하세요.',true);return}selectUsagePreset(null);loadUsageStats({from,to})};
+$('usageCsv').onclick=()=>{const range=usageRange||usagePresetRange(30);downloadFile(`/api/usage-stats/export?from=${range.from}&to=${range.to}`,`ysignage-usage-${range.from}_${range.to}.csv`).then(()=>message('이용 기록 CSV를 내려받았습니다.')).catch(e=>message(e.message,true))};
+$('adminTabUsage').addEventListener('pointermove',event=>{const target=event.target.closest?.('[data-tip]'),tip=$('usageTip');if(!target){tip.classList.add('hidden');return}tip.textContent=target.dataset.tip;tip.classList.remove('hidden');const width=tip.offsetWidth;tip.style.left=`${Math.max(8,Math.min(event.clientX+14,innerWidth-width-8))}px`;tip.style.top=`${Math.max(8,event.clientY-38)}px`});
+$('adminTabUsage').addEventListener('pointerleave',()=>$('usageTip').classList.add('hidden'));
 </script>
 </body>
 </html>

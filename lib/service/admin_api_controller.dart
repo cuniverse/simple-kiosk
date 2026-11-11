@@ -30,6 +30,16 @@ typedef AdminNetworkSettingsSynchronizer = Future<void> Function(
   AdminApiSettings settings,
 );
 
+/// 현지 날짜 [from]~[to](둘 다 포함) 기간의 사용 통계.
+typedef AdminUsageStatsProvider = Future<Map<String, dynamic>> Function(
+  DateTime from,
+  DateTime to,
+);
+typedef AdminUsageStatsExporter = Future<String> Function(
+  DateTime from,
+  DateTime to,
+);
+
 class AdminApiController extends ChangeNotifier {
   AdminApiController({
     required this.statusProvider,
@@ -52,6 +62,9 @@ class AdminApiController extends ChangeNotifier {
     ScreenPreviewService? screenPreviewService,
     ManualUpdateService? manualUpdateService,
     this.uploadedUpdateInstaller,
+    this.usageStatsProvider,
+    this.usageStatsExporter,
+    this.onRemoteInput,
   })  : _effectiveConfigReader = effectiveConfigReader ?? configReader,
         _defaultConfigReader =
             defaultConfigReader ?? effectiveConfigReader ?? configReader,
@@ -97,6 +110,11 @@ class AdminApiController extends ChangeNotifier {
   final UiThemeService _uiThemeService;
   final ManualUpdateService _manualUpdateService;
   final Future<void> Function(UploadedUpdate)? uploadedUpdateInstaller;
+  final AdminUsageStatsProvider? usageStatsProvider;
+  final AdminUsageStatsExporter? usageStatsExporter;
+
+  /// 미리보기에서 실제 화면으로 터치·휠을 보내기 직전에 호출된다.
+  final VoidCallback? onRemoteInput;
   final WebAdminSshTunnelController _webAdminSshTunnelController;
   final Future<void> Function()? _onConfigurationImported;
   final AdminNetworkSettingsSynchronizer? _beforeNetworkStart;
@@ -468,6 +486,7 @@ class AdminApiController extends ChangeNotifier {
           });
         }
         try {
+          onRemoteInput?.call();
           await _screenPreviewService.click(
             frameId: frameId,
             x: x.toDouble(),
@@ -511,6 +530,7 @@ class AdminApiController extends ChangeNotifier {
           });
         }
         try {
+          onRemoteInput?.call();
           _screenPreviewService.pointer(
               owner: sessionToken,
               gestureId: id,
@@ -554,6 +574,7 @@ class AdminApiController extends ChangeNotifier {
           });
         }
         try {
+          onRemoteInput?.call();
           _screenPreviewService.wheel(
               frameId: frameId,
               x: x.toDouble(),
@@ -878,6 +899,39 @@ class AdminApiController extends ChangeNotifier {
         );
         return;
       }
+      if (request.method == 'GET' && path == '/api/usage-stats') {
+        final provider = usageStatsProvider;
+        if (provider == null) {
+          return await _sendJson(request.response, 200, {'available': false});
+        }
+        final range = _usageStatsRange(request.uri.queryParameters);
+        return await _sendJson(
+          request.response,
+          200,
+          await provider(range.from, range.to),
+        );
+      }
+      if (request.method == 'GET' && path == '/api/usage-stats/export') {
+        final exporter = usageStatsExporter;
+        if (exporter == null) {
+          return await _sendJson(
+            request.response,
+            404,
+            {'error': 'usage-stats-unavailable'},
+          );
+        }
+        final range = _usageStatsRange(request.uri.queryParameters);
+        final csv = await exporter(range.from, range.to);
+        request.response.headers.set(
+          'Content-Disposition',
+          'attachment; filename="ysignage-usage.csv"',
+        );
+        return await _sendBytes(
+          request.response,
+          utf8.encode(csv),
+          ContentType('text', 'csv', charset: 'utf-8'),
+        );
+      }
       if (request.method == 'GET' && path == '/api/diagnostics') {
         final body = const JsonEncoder.withIndent(' ')
             .convert(await _diagnosticsService.createReport());
@@ -1017,6 +1071,40 @@ class AdminApiController extends ChangeNotifier {
         await _sendJson(request.response, 500, {'error': '$error'});
       } catch (_) {}
     }
+  }
+
+  static final RegExp _statsDatePattern = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+
+  /// `from`·`to`(YYYY-MM-DD, 현지 날짜)를 읽는다. 생략하면 오늘까지 30일이다.
+  ({DateTime from, DateTime to}) _usageStatsRange(Map<String, String> query) {
+    DateTime? parse(String? value) {
+      if (value == null || value.isEmpty) return null;
+      final match = _statsDatePattern.firstMatch(value);
+      if (match == null) {
+        throw const FormatException('날짜는 YYYY-MM-DD 형식이어야 합니다.');
+      }
+      final year = int.parse(match[1]!);
+      final month = int.parse(match[2]!);
+      final day = int.parse(match[3]!);
+      final date = DateTime(year, month, day);
+      if (date.year != year || date.month != month || date.day != day) {
+        throw const FormatException('존재하지 않는 날짜입니다.');
+      }
+      return date;
+    }
+
+    final now = DateTime.now();
+    final to = parse(query['to']) ?? DateTime(now.year, now.month, now.day);
+    final from =
+        parse(query['from']) ?? DateTime(to.year, to.month, to.day - 29);
+    if (from.isAfter(to)) {
+      throw const FormatException('시작일이 종료일보다 늦습니다.');
+    }
+    // 보관 기간(이번 달 + 36개월)을 넘는 조회는 받지 않는다.
+    if (to.difference(from).inDays > 1130) {
+      throw const FormatException('조회 기간은 3년을 넘을 수 없습니다.');
+    }
+    return (from: from, to: to);
   }
 
   Future<void> _requireExdataPathUnused(String relativePath) async {

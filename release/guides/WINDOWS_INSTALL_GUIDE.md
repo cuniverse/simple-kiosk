@@ -74,7 +74,7 @@ Windows 설정의 **앱 > 설치된 앱 > 여의도성당Signage > 제거** 또�
 업데이트 캐시는 항상 삭제됩니다.
 
 제거 과정에서 설정과 사용자 파일도 함께 삭제할지 묻습니다. 기본값인 **아니요**를
-선택하면 `config`, `media`, `exdata`, `themes`, `state`, `logs`, `diagnostics`, `backups`를 보존하므로 나중에
+선택하면 `config`, `media`, `exdata`, `themes`, `state`, `stats`, `logs`, `diagnostics`, `backups`를 보존하므로 나중에
 같은 위치에 재설치할 때 다시 사용할 수 있습니다. **예**를 선택하면 해당 데이터까지
 삭제합니다. 자동 제거처럼 확인창이 표시되지 않는 경우에는 안전하게 사용자 데이터를
 보존합니다.
@@ -207,6 +207,8 @@ REST 클라이언트는 먼저 `POST /api/login`에 `{"pin":"1259"}` 형식으�
 | `POST /api/config/validate` | 전체 메뉴 설정을 저장하지 않고 유효성 검사 |
 | `GET`, `PUT /api/config-backup` | 통합 설정 백업 다운로드·검증 후 가져오기 |
 | `POST /api/config-backup/restore-previous` | 마지막 변경 전 설정 복원 |
+| `GET /api/usage-stats?from=&to=` | 기간(YYYY-MM-DD, 기기 현지 날짜, 최대 3년)의 방문자 사용 통계 |
+| `GET /api/usage-stats/export?from=&to=` | 같은 기간의 이용 기록 CSV 다운로드 |
 | `GET /api/diagnostics` | 시스템 정보와 분류 로그가 포함된 진단 보고서 다운로드 |
 | `GET /api/logs/{app,webview,update,api}` | 분류별 로그 다운로드 |
 | `GET /api/files/list?path=` | `exdata/` 하위 폴더와 파일 목록 확인 |

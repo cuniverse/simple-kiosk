@@ -38,6 +38,7 @@ class RuntimePaths {
   static String? get fonts => child('fonts');
   static String? get exdata => child('exdata');
   static String? get themes => child('themes');
+  static String? get stats => child('stats');
 
   static Future<void> ensureStructure() async {
     final root = dataRoot;
@@ -54,6 +55,7 @@ class RuntimePaths {
       'fonts',
       'exdata',
       'themes',
+      'stats',
     ]) {
       await Directory(child(relative)!).create(recursive: true);
     }
