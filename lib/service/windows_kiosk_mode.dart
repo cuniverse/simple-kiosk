@@ -102,12 +102,20 @@ class WindowsKioskMode {
   }
 
   /// Windows가 5초 뒤 정상 종료를 시작하도록 요청한다.
-  static Future<void> shutdownComputer() async {
+  static Future<void> shutdownComputer({String? message}) async {
     if (!Platform.isWindows) {
       throw UnsupportedError('PC 종료는 Windows에서만 지원합니다.');
     }
+    final trimmed = message?.trim();
     try {
-      await _channel.invokeMethod<void>('shutdownComputer');
+      if (trimmed == null || trimmed.isEmpty) {
+        await _channel.invokeMethod<void>('shutdownComputer');
+      } else {
+        await _channel.invokeMethod<void>(
+          'shutdownComputer',
+          {'message': trimmed},
+        );
+      }
     } on MissingPluginException {
       throw UnsupportedError('PC 종료 기능을 사용하려면 사이니지를 업데이트해 주세요.');
     }

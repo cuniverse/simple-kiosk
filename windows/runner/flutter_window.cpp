@@ -78,7 +78,7 @@ void ApplyDisplayPowerPolicy() {
   ::SetThreadExecutionState(state);
 }
 
-DWORD ScheduleComputerShutdown() {
+DWORD ScheduleComputerShutdown(const std::wstring& custom_message = {}) {
   HANDLE token = nullptr;
   if (!::OpenProcessToken(::GetCurrentProcess(),
                           TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token)) {
@@ -102,9 +102,11 @@ DWORD ScheduleComputerShutdown() {
   if (adjusted && error == ERROR_SUCCESS) {
     // Allow the API response to reach the admin before Windows shuts down.
     // FALSE keeps applications' unsaved-work prompts instead of forcing close.
-    wchar_t message[] = L"WEB 관리자에서 PC 종료를 요청했습니다.";
+    std::wstring message = custom_message.empty()
+        ? L"WEB 관리자에서 PC 종료를 요청했습니다."
+        : custom_message;
     if (!::InitiateSystemShutdownExW(
-            nullptr, message, 5, FALSE, FALSE,
+            nullptr, message.data(), 5, FALSE, FALSE,
             SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_FLAG_PLANNED)) {
       error = ::GetLastError();
     }
@@ -689,7 +691,8 @@ bool FlutterWindow::OnCreate() {
           result->Success(flutter::EncodableValue(
               ActivateSignageWindow(g_kiosk_window, g_flutter_view_window)));
         } else if (call.method_name() == "shutdownComputer") {
-          const DWORD error = ScheduleComputerShutdown();
+          const DWORD error = ScheduleComputerShutdown(
+              MethodStringArgument(call, "message"));
           if (error == ERROR_SUCCESS) {
             result->Success();
           } else {

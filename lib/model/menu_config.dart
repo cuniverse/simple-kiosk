@@ -4,6 +4,7 @@ import 'menu_item.dart';
 import 'menu_language.dart';
 import 'layout_config.dart';
 import 'idle_config.dart';
+import 'scheduled_shutdown_config.dart';
 import 'webview_data_policy.dart';
 
 /// `menu.json` 전체를 표현하는 설정.
@@ -45,6 +46,7 @@ class MenuConfig {
   final String topicSelectionSubtitle;
   final bool skipSingleTopic;
   final WebViewDataPolicy webViewDataPolicy;
+  final ScheduledShutdownConfig scheduledShutdown;
 
   /// 기존 단일 메뉴 소비 코드와 설정을 위한 기본 언어 메뉴.
   List<MenuItem> get items => language(defaultLanguageId).items;
@@ -73,5 +75,6 @@ class MenuConfig {
     this.topicSelectionSubtitle = 'Please select a topic',
     this.skipSingleTopic = true,
     this.webViewDataPolicy = WebViewDataPolicy.defaults,
+    this.scheduledShutdown = ScheduledShutdownConfig.defaults,
   });
 }

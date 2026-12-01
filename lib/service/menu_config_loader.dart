@@ -8,6 +8,7 @@ import '../model/idle_config.dart';
 import '../model/layout_config.dart';
 import '../model/menu_config.dart';
 import '../model/menu_language.dart';
+import '../model/scheduled_shutdown_config.dart';
 import '../model/webview_data_policy.dart';
 import 'app_logger.dart';
 import 'high_contrast_default_migration.dart';
@@ -267,6 +268,7 @@ class MenuConfigLoader {
     var topicSelectionSubtitle = 'Please select a topic';
     var skipSingleTopic = true;
     var webViewDataPolicy = WebViewDataPolicy.defaults;
+    var scheduledShutdown = ScheduledShutdownConfig.defaults;
     final registeredLanguageIds = <String>{};
 
     if (decoded is List) {
@@ -302,6 +304,17 @@ class MenuConfigLoader {
           throw const FormatException('menu.json: "webViewData"는 객체여야 함');
         }
         webViewDataPolicy = WebViewDataPolicy.fromJson(webViewDataValue);
+      }
+
+      final scheduledShutdownValue = decoded['scheduledShutdown'];
+      if (scheduledShutdownValue != null) {
+        if (scheduledShutdownValue is! Map<String, dynamic>) {
+          throw const FormatException(
+            'menu.json: "scheduledShutdown"은 객체여야 함',
+          );
+        }
+        scheduledShutdown =
+            ScheduledShutdownConfig.fromJson(scheduledShutdownValue);
       }
 
       final languagesValue = decoded['languages'];
@@ -483,6 +496,7 @@ class MenuConfigLoader {
       topicSelectionSubtitle: topicSelectionSubtitle,
       skipSingleTopic: skipSingleTopic,
       webViewDataPolicy: webViewDataPolicy,
+      scheduledShutdown: scheduledShutdown,
     );
   }
 

@@ -21,6 +21,7 @@ import 'model/menu_language.dart';
 import 'model/menu_topic.dart';
 import 'model/webview_slot_id.dart';
 import 'model/webview_data_policy.dart';
+import 'model/scheduled_shutdown_config.dart';
 import 'service/admin_api_controller.dart';
 import 'service/app_logger.dart';
 import 'service/configuration_backup_service.dart';
@@ -28,6 +29,7 @@ import 'service/font_resource_service.dart';
 import 'service/idle_input_recovery_policy.dart';
 import 'service/menu_config_loader.dart';
 import 'service/runtime_paths.dart';
+import 'service/scheduled_shutdown_service.dart';
 import 'widget/idle_gate.dart';
 import 'widget/cached_idle_image.dart';
 import 'widget/kiosk_file_content.dart';
@@ -265,6 +267,7 @@ class _MenuBootstrapState extends State<_MenuBootstrap> {
             layout: config.layout,
             idle: config.idle,
             webViewDataPolicy: config.webViewDataPolicy,
+            scheduledShutdown: config.scheduledShutdown,
             onReloadConfig: _retry,
           ),
         );
@@ -303,6 +306,7 @@ class _KioskHome extends StatefulWidget {
   final LayoutConfig layout;
   final IdleConfig idle;
   final WebViewDataPolicy webViewDataPolicy;
+  final ScheduledShutdownConfig scheduledShutdown;
   final VoidCallback onReloadConfig;
   const _KioskHome({
     required this.languages,
@@ -325,6 +329,7 @@ class _KioskHome extends StatefulWidget {
     required this.layout,
     required this.idle,
     required this.webViewDataPolicy,
+    required this.scheduledShutdown,
     required this.onReloadConfig,
   });
 
@@ -343,6 +348,8 @@ class _KioskHomeState extends State<_KioskHome> {
   final IdleGateController _idleGateController = IdleGateController();
   final IdleInputRecoveryPolicy _idleInputRecovery = IdleInputRecoveryPolicy();
   final UsageStatsService _usageStats = UsageStatsService.instance;
+  final ScheduledShutdownService _scheduledShutdown =
+      ScheduledShutdownService.instance;
   final Stopwatch _uptime = Stopwatch()..start();
   late final UpdateController _updateController;
   late final KioskTrayController _trayController;
@@ -472,6 +479,10 @@ class _KioskHomeState extends State<_KioskHome> {
     _usageStats.attach(
       idle: widget.idle.isUsable && widget.idle.startOnLaunch,
     );
+    _scheduledShutdown.attach(
+      config: widget.scheduledShutdown,
+      beforeShutdown: _usageStats.flush,
+    );
     // 히트 테스트와 무관하게 모든 터치를 이용 활동으로 센다(IdleGate와 같은 기준).
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onUsagePointerEvent);
     // 시작 화면보호기가 켜진 경우 첫 WebView를 즉시 만들지 않는다. IdleGate의
@@ -558,6 +569,7 @@ class _KioskHomeState extends State<_KioskHome> {
   void dispose() {
     GestureBinding.instance.pointerRouter
         .removeGlobalRoute(_onUsagePointerEvent);
+    _scheduledShutdown.detach();
     _usageStats.detach();
     _pendingOverlayTimer?.cancel();
     _pendingTimeoutTimer?.cancel();
@@ -674,6 +686,7 @@ class _KioskHomeState extends State<_KioskHome> {
         'lastCheckedAt':
             _updateController.lastCheckedAt?.toUtc().toIso8601String(),
       },
+      'scheduledShutdown': _scheduledShutdown.status(),
     };
   }
 
@@ -698,6 +711,7 @@ class _KioskHomeState extends State<_KioskHome> {
         );
         return {'message': '사이니지를 완전히 종료합니다.'};
       case 'shutdown-pc':
+        await _usageStats.flush();
         await WindowsKioskMode.shutdownComputer();
         return {'message': '5초 뒤 PC 종료를 시작합니다. 종료되면 원격 접속이 끊어집니다.'};
       case 'update':
@@ -747,6 +761,7 @@ class _KioskHomeState extends State<_KioskHome> {
   void didUpdateWidget(covariant _KioskHome oldWidget) {
     super.didUpdateWidget(oldWidget);
     _configureUsageStats();
+    _scheduledShutdown.configure(widget.scheduledShutdown);
     if (oldWidget.layout.keyboardMode != widget.layout.keyboardMode) {
       SystemKeyboard.configure(widget.layout.keyboardMode);
     }

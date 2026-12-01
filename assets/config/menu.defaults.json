@@ -127,6 +127,10 @@
     "idlePolicy": "cookiesOnly",
     "preserveDomains": []
   },
+  "scheduledShutdown": {
+    "enabled": false,
+    "time": "22:00"
+  },
   "languages": [
     {
       "id": "ko",

@@ -14,13 +14,18 @@ void main() {
 
   test('PC shutdown requests the native operation without exiting the app',
       () async {
-    final calls = <String>[];
+    final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
-      calls.add(call.method);
+      calls.add(call);
       return null;
     });
     await WindowsKioskMode.shutdownComputer();
-    expect(calls, ['shutdownComputer']);
+    await WindowsKioskMode.shutdownComputer(message: '  예약 자동 종료  ');
+    expect(calls, hasLength(2));
+    expect(calls[0].method, 'shutdownComputer');
+    expect(calls[0].arguments, isNull);
+    expect(calls[1].method, 'shutdownComputer');
+    expect(calls[1].arguments, {'message': '예약 자동 종료'});
   }, skip: !Platform.isWindows);
 
   test('Windows shutdown rejection reaches the admin action caller', () async {
